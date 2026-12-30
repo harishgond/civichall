@@ -1,3 +1,4 @@
+import {occupied,availabilityLabel} from './availability.js';
 import {team} from './team.js';
 import {photoCredits} from './photo-credits.js';
 const $=id=>document.getElementById(id);
@@ -59,9 +60,8 @@ function empty(title,description,sym='list'){return '<div class="empty">'+icon(s
 function heading(eyebrow,title,description,actions=''){return '<div class="page-head"><div><span class="eyebrow">'+eyebrow+'</span><h1>'+title+'</h1><p>'+description+'</p></div>'+actions+'</div>'}
 function stat(label,value,sym){return '<div class="stat"><span class="stat-icon">'+icon(sym)+'</span><div><b>'+esc(value)+'</b><span>'+esc(label)+'</span></div></div>'}
 function notice(){return state.rangeError?'<div class="notice">Availability could not be loaded. '+btn('Retry','retry','','subtle','refresh')+'</div>':''}
-function occupied(row,slot){return row.slot==='Full Day'||slot==='Full Day'||row.slot===slot}
 function dayRows(id,day){if(!state.rangeStart||day<state.rangeStart||day>state.rangeEnd||state.rangeError)return null;return state.range.filter(r=>r.hall===id&&r.day===day)}
-function slotState(id,day,slot){const rows=dayRows(id,day);if(rows===null)return 'Unknown';const row=rows.find(r=>occupied(r,slot));if(slot==='Full Day'&&row&&row.slot!=='Full Day')return 'Unavailable';return row?(row.status==='Maintenance'?'Maintenance':row.status):'Available'}
+function slotState(id,day,slot){return availabilityLabel(dayRows(id,day),slot)}
 function availableCount(id,day){const rows=dayRows(id,day);if(rows===null)return null;return ['Morning','Evening'].filter(s=>!rows.some(r=>occupied(r,s))).length}
 function monthEnd(first){const d=new Date(first+'T12:00:00');return iso(new Date(d.getFullYear(),d.getMonth()+1,0))}
 function changeMonth(step){const d=new Date(state.month+'T12:00:00');state.month=iso(new Date(d.getFullYear(),d.getMonth()+step,1));loadRange(true)}
@@ -124,7 +124,7 @@ function calendar(){
  for(let i=0;i<d.getDay();i++)grid+='<span></span>';
  for(let i=1;i<=count;i++){
   const day=iso(new Date(year,month,i)),n=availableCount(state.hall,day);
-  grid+='<button type="button" class="day '+(day===state.day?'selected':'')+'" data-action="select-day" data-day="'+day+'" '+(!state.admin&&day<today?'disabled':'')+'><b>'+i+'</b><span class="dot '+(n===0?'busy':'')+'">'+(n===null?'—':n+'/2 free')+'</span></button>';
+  grid+='<button type="button" class="day '+(day===state.day?'selected':'')+'" data-action="select-day" data-day="'+day+'" '+(!state.admin&&day<today?'disabled':'')+'><b>'+i+'</b><span class="dot '+(n===0?'busy':'')+'">'+(n===null?'—':n===0?'Full':n+'/2 free')+'</span></button>';
  }
  const detail=slots.map(s=>{const v=slotState(state.hall,state.day,s);return '<div class="slot-row"><b>'+esc(slotLabel(s))+'</b>'+badge(v)+'</div>'}).join('');
  return '<div class="split"><div class="panel"><label>Venue<select id="calendarHall">'+hallOptions(state.hall)+'</select></label><div class="calendar-head">'+btn('','prev-month','aria-label="Previous month"','icon-btn','left')+'<h3>'+d.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</h3>'+btn('','next-month','aria-label="Next month"','icon-btn','right')+'</div><div class="calendar-grid">'+grid+'</div></div><div class="day-panel"><span class="eyebrow">SELECTED DATE</span><h3>'+dateLabel(state.day)+'</h3><p class="muted">'+esc(hallName(state.hall))+'</p><div class="slot-list">'+detail+'</div><div class="actions" style="margin-top:15px">'+(state.admin?btn('Block a slot','focus-block','','primary','block'):btn('Request this date','book','data-hall="'+esc(state.hall)+'" data-day="'+esc(state.day)+'"','primary','ticket'))+'</div></div></div>';

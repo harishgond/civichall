@@ -1,3 +1,4 @@
+import {availabilityLabel} from '../public/availability.js';
 import {spawn} from 'node:child_process';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -57,7 +58,20 @@ for(let i=1;i<=7;i++){
  assert.equal((await call('admin/delete-booking',{id:rejected.data.id},true)).status,200);
  assert.equal((await call('track',{id:rejected.data.reference,email:details.email})).status,404);
  assert(!(await call('admin',null,true)).data.some(r=>r.id===booking.data.id||r.id===rejected.data.id));
- console.log('Dashboard test passed: booking, approval, completion, rejection, deletion and availability.');
+ const full=await call('book',{...details,slot:'Full Day'});
+ assert.equal(full.status,201);
+ let fullRows=(await call('availability?hall=1&day='+day)).data;
+ for(const slot of ['Morning','Evening','Full Day'])assert.equal(availabilityLabel(fullRows,slot),'Full');
+ assert.equal((await call('book',details)).status,409);
+ assert.equal((await call('book',{...details,slot:'Evening'})).status,409);
+ assert.equal((await call('admin/status',{id:full.data.id,status:'Rejected'},true)).status,200);
+ fullRows=(await call('availability?hall=1&day='+day)).data;
+ for(const slot of ['Morning','Evening','Full Day'])assert.equal(availabilityLabel(fullRows,slot),'Available');
+ assert.equal(availabilityLabel([{slot:'Morning',status:'Approved'}],'Full Day'),'Unavailable');
+ assert.equal(availabilityLabel([{slot:'Morning',status:'Approved'},{slot:'Evening',status:'Pending'}],'Full Day'),'Full');
+ assert.equal(availabilityLabel([{slot:'Full Day',status:'Maintenance'}],'Morning'),'Maintenance');
+ assert.equal(availabilityLabel(null,'Morning'),'Unknown');
+ console.log('Dashboard and full-day availability tests passed.');
 }finally{
  child.kill();
  await new Promise(r=>{if(child.exitCode!==null)return r();child.once('exit',r);setTimeout(r,1500).unref()});

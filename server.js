@@ -153,7 +153,7 @@ createServer(async(req,res)=>{
  }
  }
  if(p.startsWith('/api/'))return send(404,{error:'Not found'});
- const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/team.js':'team.js','/photo-credits.js':'photo-credits.js'};
+ const files={'/':'index.html','/app.js':'app.js','/availability.js':'availability.js','/style.css':'style.css','/team.js':'team.js','/photo-credits.js':'photo-credits.js'};
  for(let i=1;i<=7;i++)files['/photos/venue-'+i+'.jpg']='photos/venue-'+i+'.jpg';
  if(!files[p]||req.method!=='GET')return send(404,{error:'Not found'});
  const f=files[p];res.writeHead(200,{'Content-Type':f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':f.endsWith('jpg')?'image/jpeg':'text/javascript'});res.end(readFileSync(new URL('./public/'+f,import.meta.url)));
