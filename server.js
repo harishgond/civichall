@@ -39,7 +39,9 @@ function ensureDatabase(){
  if(!initialization){
   initialization=(async()=>{
 await query('CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY,hall TEXT,day TEXT,slot TEXT,event TEXT,email TEXT,status TEXT)');
-await query('CREATE TABLE IF NOT EXISTS booking_refs(reference TEXT PRIMARY KEY,booking_id TEXT NOT NULL UNIQUE)');
+if(process.env.DATABASE_URL)await query('ALTER TABLE bookings ADD COLUMN IF NOT EXISTS phone TEXT');
+ else if(!(await query('PRAGMA table_info(bookings)')).some(c=>c.name==='phone'))await query('ALTER TABLE bookings ADD COLUMN phone TEXT');
+ await query('CREATE TABLE IF NOT EXISTS booking_refs(reference TEXT PRIMARY KEY,booking_id TEXT NOT NULL UNIQUE)');
 await query('CREATE TABLE IF NOT EXISTS slots(hall TEXT,day TEXT,slot TEXT,id TEXT,PRIMARY KEY(hall,day,slot))');
 await query('CREATE TABLE IF NOT EXISTS hall_blocks(id TEXT PRIMARY KEY,hall TEXT NOT NULL,day TEXT NOT NULL,slot TEXT NOT NULL,reason TEXT NOT NULL)');
 await query('CREATE TABLE IF NOT EXISTS booking_updates(id TEXT PRIMARY KEY, booking_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL)');
@@ -92,6 +94,7 @@ createServer(async(req,res)=>{
  let b={};if(req.method==='POST'){let s='';for await(const c of req){s+=c;if(s.length>12000)throw Error()}b=JSON.parse(s)}
  if(p==='/api/book' && req.method==='POST'){
  if(!halls.some(h=>h.id===b.hall)||!['Morning','Evening','Full Day'].includes(b.slot)||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Number.isFinite(Date.parse(b.day))||b.day<new Date().toISOString().slice(0,10)||typeof b.event!=='string'||!b.event.trim()||b.event.length>160||typeof b.email!=='string'||!b.email.includes('@')||b.email.length>254)return send(400,{error:'Check booking details'});
+ if(b.phone!=null&&(typeof b.phone!=='string'||b.phone.length>30||!/^[+0-9 ()-]*$/.test(b.phone)))return send(400,{error:'Check the phone number'});
  const existing=await query("SELECT slot FROM bookings WHERE hall=? AND day=? AND status<>'Rejected' UNION ALL SELECT slot FROM hall_blocks WHERE hall=? AND day=?",[b.hall,b.day,b.hall,b.day]);
  if(existing.some(r=>occupied(r,b.slot)))return send(409,{error:'Slot already reserved'});
  const id=randomUUID();
@@ -100,7 +103,7 @@ createServer(async(req,res)=>{
   reference='CH-'+randomUUID().replace(/-/g,'').slice(0,8).toUpperCase();
   const statements=[['INSERT INTO booking_refs(reference,booking_id) VALUES(?,?)',[reference,id]]];
   for(const slot of b.slot==='Full Day'?['Morning','Evening']:[b.slot])statements.push(['INSERT INTO slots(hall,day,slot,id) VALUES(?,?,?,?)',[b.hall,b.day,slot,id]]);
-  statements.push(['INSERT INTO bookings(id,hall,day,slot,event,email,status) VALUES(?,?,?,?,?,?,?)',[id,b.hall,b.day,b.slot,b.event,b.email,'Pending']]);
+  statements.push(['INSERT INTO bookings(id,hall,day,slot,event,email,status,phone) VALUES(?,?,?,?,?,?,?,?)',[id,b.hall,b.day,b.slot,b.event,b.email,'Pending',String(b.phone||'').trim()]]);
   statements.push(['INSERT INTO booking_updates(id,booking_id,status,created_at) VALUES(?,?,?,?)',[randomUUID(),id,'Pending',new Date().toISOString()]]);
   try{await batch(statements);break}
   catch(e){
@@ -114,7 +117,7 @@ createServer(async(req,res)=>{
  }
  if(p==='/api/track' && req.method==='POST'){
   const id=String(b.id||'').trim(),ref=id.toUpperCase().replace(/^CH[- ]?/,'CH-');
-  const [r]=await query('SELECT b.id,b.hall,b.day,b.slot,b.event,b.status,r.reference FROM bookings b LEFT JOIN booking_refs r ON r.booking_id=b.id WHERE (b.id=? OR r.reference=?) AND b.email=?',[id,ref,String(b.email||'').trim()]);
+  const [r]=await query('SELECT b.id,b.hall,b.day,b.slot,b.event,b.status,r.reference FROM bookings b LEFT JOIN booking_refs r ON r.booking_id=b.id WHERE r.reference=?',[ref]);
   return send(r?200:404,r||{error:'Booking not found'});
  }
  if(p.startsWith('/api/admin')){

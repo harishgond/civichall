@@ -41,6 +41,7 @@
     <p class="form-hint" id="slotHint">Full Day includes both Morning and Evening. Choose a date to check availability.</p>
     <label>Event name<input name="event" maxlength="160" placeholder="e.g. Community conference" required></label>
     <label>Email address<input name="email" type="email" placeholder="you@example.com" required></label>
+    <label>Phone number (optional)<input name="phone" type="tel" maxlength="30" placeholder="Your contact number"></label>
     <div class="estimate" id="estimate"></div>
     <button class="primary full" type="submit">Submit booking request</button>
     <p id="bookingMessage" class="form-message" role="status"></p>
@@ -48,7 +49,7 @@
 </dialog>
 <dialog id="confirmationDialog" aria-labelledby="confirmationTitle">
   <div class="dialog-head"><div><span class="eyebrow">REQUEST SUBMITTED</span><h2 id="confirmationTitle">Booking received</h2></div><button class="icon-btn" id="closeConfirmation" aria-label="Close confirmation">×</button></div>
-  <p class="muted">Save this booking reference. Use it with your booking email to track your request.</p>
+  <p class="muted">Save this booking reference. Use it to track your request.</p>
   <label style="margin:16px 0">Your booking reference<input id="confirmedRef" class="reference-display" readonly></label>
   <div class="actions"><button class="secondary" id="copyRef">Copy reference</button><button class="primary" id="viewBookings">My bookings</button></div>
   <p class="form-message" id="copyMessage" role="status"></p>
