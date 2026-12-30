@@ -4,8 +4,8 @@ import {randomUUID} from 'node:crypto';
 
 let query, transaction;
 if (process.env.DATABASE_URL) {
-  const {default: pg} = await import('pg');
-  const pool = new pg.Pool({connectionString:process.env.DATABASE_URL});
+  const {Pool} = await import('@neondatabase/serverless');
+  const pool = new Pool({connectionString:process.env.DATABASE_URL});
   const convert = sql => sql.split('?').map((part,i)=>(i?'$'+i:'')+part).join('');
   query = async (sql,args=[]) => (await pool.query(convert(sql),args)).rows;
   transaction = async fn => {
