@@ -1,29 +1,38 @@
-# Free hosting with Render and Neon
+# CivicHall free hosting guide
 
-## 1. Create a database
-Visit https://neon.com and create a Free project. In the project dashboard, use Connect to copy the PostgreSQL connection string. Keep it private. This is DATABASE_URL.
-
-## 2. Publish the updated code
-In PowerShell in the project folder:
+## 1. Local project
+Open PowerShell in the project folder.
 ```powershell
+cd "C:\d_backup\Programs\dsaproject\dsacomunityproject\civichall"
 npm install
-git add server.js package.json package-lock.json render.yaml HOSTING.md
-git commit -m "Use free Render and Neon hosting"
+npm test
+```
+The test uses a temporary SQLite database. It checks that a booking reaches the local event subscriber. Node 22.13 or newer is required.
+
+## 2. Neon database
+Open https://console.neon.tech and select your CivicHall project and production branch. Use Connect to copy the PostgreSQL connection string. Keep the string private. Use the full connection string shown by Neon, including its query parameters.
+
+## 3. Publish this fix
+In the same project folder:
+```powershell
+git add server.js
+git commit -m "Use Neon HTTP queries and decouple startup"
 git push
 ```
-If npm did not create package-lock.json, omit it from git add.
+If you edited other files, include them in the commit as needed. The hosted service receives code from GitHub.
 
-## 3. Create the Render Blueprint
-Open https://dashboard.render.com/blueprints and select New Blueprint Instance. Connect harishgond/civichall. Render reads render.yaml. Enter the Neon connection string for DATABASE_URL and your chosen admin login value for ADMIN_TOKEN. Apply the Blueprint. The service uses the Free plan without a disk.
+## 4. Render
+Open https://dashboard.render.com and select the civichall web service. The service is managed by the existing Blueprint. Check that its plan is Free and that DATABASE_URL contains the full Neon connection string. ADMIN_TOKEN is the value used in the site's Admin form. Keep both values private. No persistent disk is needed.
 
-## 4. Open the site
-Wait for Live, then open the onrender.com URL shown in the dashboard. The first request may take longer because free services spin down. Submit a test booking and track it with its ID and email. Existing local SQLite data is not automatically imported.
+Render normally starts an automatic deployment after the push. Watch the latest deployment under Events or Deploys until it is Live. If automatic deployment is off, use Manual Deploy and deploy the latest commit.
 
-## Local development
-Run npm install and npm start. Without DATABASE_URL, the app uses local SQLite. Node 22.13 or newer is required.
+## 5. Verify
+Open https://civichall.onrender.com . Free services can take around a minute to wake up after inactivity.
+Open https://civichall.onrender.com/api/db-status . A connected database returns a JSON response with database set to connected.
+Submit a future booking and track it using its ID and email. The live booking activity section receives updates using server-sent events and a three-second database check.
 
-## Limits
-Render and Neon free plans have usage limits. Check their dashboards and current pricing. The database is separate from the web service and persists across deployments.
-## Live booking activity
-The app streams booking changes using server-sent events at /api/live-updates. The server checks booking_updates every three seconds. This implementation does not use the Neon Realtime SDK.
-Run npm test to verify the stream locally with a temporary SQLite database. The test does not connect to Neon.
+## Troubleshooting
+- Bad Gateway during deployment: wait for the latest deployment to finish and check its logs.
+- Database temporarily unavailable: verify the Neon project is active and the full connection string is present in Render. Check the latest deployment logs for the error name. Never post the connection string.
+- If GitHub has the fix but Render is still on an older commit, check the service branch is main and deploy the latest commit.
+- The app uses Neon HTTP queries and server-sent events. Neon Realtime SDK subscriptions are not configured.
