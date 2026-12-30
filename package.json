@@ -1,1 +1,15 @@
-{"name":"civichall","version":"1.0.0","type":"module","scripts":{"start":"node server.js"},"engines":{"node":">=22.13"}}
+{
+  "name": "civichall",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/live.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

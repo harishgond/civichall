@@ -15,3 +15,15 @@ submit('booking',async b=>{let r=await api('book',b);$('result').textContent='Re
 submit('tracking',async b=>{$('tracked').textContent=JSON.stringify(await api('track',b))},'tracked');
 submit('login',async b=>{const rows=await api('admin',null,b.token);$('requests').replaceChildren();for(const r of rows){let p=document.createElement('p');p.textContent=[r.event,r.day,r.slot,r.status].join(' · ');if(r.status==='Pending')for(const status of ['Approved','Rejected']){let btn=document.createElement('button');btn.textContent=status;btn.onclick=async()=>{try{await api('admin/status',{id:r.id,status},b.token);p.textContent+=' · '+status}catch(e){p.textContent=e.message}};p.append(btn)}$('requests').append(p)}},'requests');
 $('team').textContent=team.name+' · '+team.college+' · '+team.members.join(', ');
+
+const liveFeed=new EventSource('/api/live-updates');
+liveFeed.addEventListener('updates',e=>{
+  const rows=JSON.parse(e.data);
+  $('liveState').textContent=rows.length?'Connected · Latest booking changes':'Connected · No booking changes yet';
+  $('liveUpdates').replaceChildren(...rows.map(r=>{
+    const li=document.createElement('li');
+    li.textContent=r.status+' · '+new Date(r.created_at).toLocaleString();
+    return li;
+  }));
+});
+liveFeed.onerror=()=>{$('liveState').textContent='Reconnecting to live activity…'};

@@ -2,16 +2,12 @@ services:
   - type: web
     name: civichall
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install
     startCommand: npm start
-    disk:
-      name: civichall-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
-      - key: DB_PATH
-        value: /var/data/civichall.db
+      - key: DATABASE_URL
+        sync: false
       - key: ADMIN_TOKEN
         sync: false
       - key: NODE_VERSION
