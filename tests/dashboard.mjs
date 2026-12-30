@@ -20,6 +20,7 @@ try{
  let ready=false;
  for(let i=0;i<80;i++){try{if((await fetch(base+'/api/halls')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
  assert(ready,'Server must start');
+ const venues=await call('halls');assert.equal(venues.data.length,7);assert.equal(venues.data.filter(h=>h.sample).length,3);
  const block=await call('admin/blocks',{hall:'1',day,slot:'Morning',reason:'Maintenance'},true);
  assert.equal(block.status,201);
  const range=await call('availability-range?start='+day+'&end='+day);
@@ -28,8 +29,9 @@ try{
  assert.equal((await call('book',details)).status,409);
  const booking=await call('book',{...details,slot:'Evening'});
  assert.equal(booking.status,201);
+ assert.match(booking.data.reference,/^CH-[0-9A-F]{8}$/);
  assert.equal((await call('admin/status',{id:booking.data.id,status:'Approved'},true)).status,200);
- const tracked=await call('track',{id:booking.data.id,email:details.email});
+ const tracked=await call('track',{id:booking.data.reference.toLowerCase(),email:details.email});
  assert.equal(tracked.data.status,'Approved');
  assert.equal((await call('admin/unblock',{id:block.data.id},true)).status,200);
  const after=await call('availability?hall=1&day='+day);

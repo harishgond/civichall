@@ -138,3 +138,5 @@ dialog::backdrop{background:#132b22a0;backdrop-filter:blur(2px)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}.logout{width:100%;margin-top:8px;background:transparent;border:1px solid #ffffff29;cursor:pointer}
 #adminLoginError:empty,#blockMessage:empty,.form-message:empty{display:none}
 .badge.unavailable,.badge.blocked{background:#f5e2dd;color:#93483c}
+
+.reference-display{font-size:24px;font-weight:750;letter-spacing:2px;color:var(--deep);background:var(--soft);text-align:center;user-select:all}

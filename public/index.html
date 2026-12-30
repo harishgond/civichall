@@ -46,6 +46,13 @@
     <p id="bookingMessage" class="form-message" role="status"></p>
   </form>
 </dialog>
+<dialog id="confirmationDialog" aria-labelledby="confirmationTitle">
+  <div class="dialog-head"><div><span class="eyebrow">REQUEST SUBMITTED</span><h2 id="confirmationTitle">Booking received</h2></div><button class="icon-btn" id="closeConfirmation" aria-label="Close confirmation">×</button></div>
+  <p class="muted">Save this booking reference. Use it with your booking email to track your request.</p>
+  <label style="margin:16px 0">Your booking reference<input id="confirmedRef" class="reference-display" readonly></label>
+  <div class="actions"><button class="secondary" id="copyRef">Copy reference</button><button class="primary" id="viewBookings">My bookings</button></div>
+  <p class="form-message" id="copyMessage" role="status"></p>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="/app.js"></script>
 </body>

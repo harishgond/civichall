@@ -77,7 +77,7 @@ function shell(){
  $('workspaceSwitch').innerHTML='<a class="workspace-link" href="#'+(state.admin?'home':'admin')+'">'+icon('swap')+(state.admin?'Visitor dashboard':'Admin dashboard')+'</a>';
 }
 function art(index=0,hero=false){
- const palettes=[['#c8dcb9','#91b483','#3e6a51','#eff3df'],['#c4dce0','#86aeb5','#456b76','#eef4ed'],['#e4cfb4','#bd9773','#805d46','#f5ebd6'],['#d6d4e5','#a8a2c3','#635f83','#f0eaf2']];
+ const palettes=[['#c8dcb9','#91b483','#3e6a51','#eff3df'],['#c4dce0','#86aeb5','#456b76','#eef4ed'],['#e4cfb4','#bd9773','#805d46','#f5ebd6'],['#d6d4e5','#a8a2c3','#635f83','#f0eaf2'],['#d7dfbf','#a3b380','#586a42','#f1efd8'],['#d5dfe5','#94aebe','#4b6579','#edf3f1'],['#ead0c4','#c49b88','#845f54','#f8e7dc']];
  const p=palettes[index%palettes.length],w=hero?480:360,h=hero?250:140;
  const x=hero?92:78,y=hero?105:58,bw=hero?290:205,bh=hero?105:61;
  let columns='';
@@ -88,7 +88,7 @@ function art(index=0,hero=false){
 }
 function venueCard(h){
  const i=state.halls.indexOf(h),n=availableCount(h.id,state.view==='explore'&&state.filters.day?state.filters.day:today);
- const tags=h.features.split(' · ').slice(0,3).map(t=>'<span class="tag">'+esc(t)+'</span>').join('');
+ const tags=(h.sample?'<span class="tag">Sample listing</span>':'')+h.features.split(' · ').slice(0,3).map(t=>'<span class="tag">'+esc(t)+'</span>').join('');
  return '<article class="venue-card"><div class="venue-art">'+art(i)+'</div><div class="venue-body"><div class="row-between"><span class="meta">'+icon('pin')+esc(h.area)+'</span>'+(n===null?'':badge(n?'Available':'Unavailable'))+'</div><h3>'+esc(h.name)+'</h3><div class="meta">'+icon('people')+'Up to '+esc(h.capacity)+' guests</div><div class="tags">'+tags+'</div><div class="venue-foot"><div class="price">'+money(h.price)+' <small>/ slot</small></div><div class="actions">'+btn('Calendar','calendar','data-hall="'+esc(h.id)+'"','subtle')+btn('Book','book','data-hall="'+esc(h.id)+'"','primary','arrow')+'</div></div></div></article>';
 }
 function home(){
@@ -119,11 +119,11 @@ function calendar(){
  return '<div class="split"><div class="panel"><label>Venue<select id="calendarHall">'+hallOptions(state.hall)+'</select></label><div class="calendar-head">'+btn('','prev-month','aria-label="Previous month"','icon-btn','left')+'<h3>'+d.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</h3>'+btn('','next-month','aria-label="Next month"','icon-btn','right')+'</div><div class="calendar-grid">'+grid+'</div></div><div class="day-panel"><span class="eyebrow">SELECTED DATE</span><h3>'+dateLabel(state.day)+'</h3><p class="muted">'+esc(hallName(state.hall))+'</p><div class="slot-list">'+detail+'</div><div class="actions" style="margin-top:15px">'+(state.admin?btn('Block a slot','focus-block','','primary','block'):btn('Request this date','book','data-hall="'+esc(state.hall)+'" data-day="'+esc(state.day)+'"','primary','ticket'))+'</div></div></div>';
 }
 function availability(){return heading('SLOT CALENDAR','Hall availability','Select a venue and date to see morning, evening and full-day availability.')+notice()+calendar()+'<p class="form-hint" style="margin-top:12px">Pending requests hold their slots. A full-day booking uses both time slots.</p>'}
-function bookingSummary(r){return '<article class="request-card"><div class="row-between"><h3>'+esc(r.event||hallName(r.hall))+'</h3>'+badge(r.status||'Pending')+'</div><div class="detail-grid"><span>'+icon('halls')+esc(hallName(r.hall))+'</span><span>'+icon('calendar')+dateLabel(r.day)+'</span><span>'+icon('clock')+esc(r.slot)+'</span></div><p class="form-hint">Booking ID · '+esc(r.id)+'</p></article>'}
+function bookingSummary(r){return '<article class="request-card"><div class="row-between"><h3>'+esc(r.event||hallName(r.hall))+'</h3>'+badge(r.status||'Pending')+'</div><div class="detail-grid"><span>'+icon('halls')+esc(hallName(r.hall))+'</span><span>'+icon('calendar')+dateLabel(r.day)+'</span><span>'+icon('clock')+esc(r.slot)+'</span></div><p class="form-hint">Booking reference · '+esc(r.reference||r.id)+'</p></article>'}
 function bookings(){
- return heading('PERSONAL WORKSPACE','My bookings','Track a request using its booking ID and the email used to submit it.',btn('New booking','book','data-hall="'+esc(state.hall)+'"','primary','plus'))+
+ return heading('PERSONAL WORKSPACE','My bookings','Track a request using its short reference and the email used to submit it.',btn('New booking','book','data-hall="'+esc(state.hall)+'"','primary','plus'))+
  '<div class="split"><div><div class="section-head" style="margin-top:0"><h2>Saved on this device</h2></div>'+(state.saved.length?'<div class="stack">'+state.saved.map(r=>bookingSummary(state.tracked[r.id]||r).replace('</article>','<div class="actions">'+btn('Track status','track-saved','data-id="'+esc(r.id)+'"','secondary','search')+'</div></article>')).join('')+'</div>':empty('No saved bookings','Requests submitted on this device will appear here. You can also track an existing request.','ticket'))+'</div>'+
- '<div class="panel"><span class="eyebrow">LOOKUP</span><h3>Track a booking</h3><form id="trackForm" class="block-form" style="margin-top:14px"><label>Booking ID<input name="id" id="trackId" required placeholder="Paste booking ID"></label><label>Email address<input name="email" type="email" required placeholder="you@example.com"></label><button class="primary">Find booking</button><div id="trackResult" role="status"></div></form></div></div>';
+ '<div class="panel"><span class="eyebrow">LOOKUP</span><h3>Track a booking</h3><form id="trackForm" class="block-form" style="margin-top:14px"><label>Booking reference<input name="id" id="trackId" required placeholder="e.g. CH-1234ABCD"></label><label>Email address<input name="email" type="email" required placeholder="you@example.com"></label><button class="primary">Find booking</button><div id="trackResult" role="status"></div></form></div></div>';
 }
 function adminLogin(){
  return heading('ADMIN WORKSPACE','Administration dashboard','Review booking requests and manage hall availability.')+
@@ -143,7 +143,7 @@ function adminOverview(){
 }
 function adminRequests(){
  const statuses=['All','Pending','Approved','Rejected'];
- const list=state.requests.filter(r=>(state.requestFilter==='All'||r.status===state.requestFilter)&&(!state.requestHall||r.hall===state.requestHall)&&(!state.requestSearch||(r.event+' '+r.id).toLowerCase().includes(state.requestSearch.toLowerCase())));
+ const list=state.requests.filter(r=>(state.requestFilter==='All'||r.status===state.requestFilter)&&(!state.requestHall||r.hall===state.requestHall)&&(!state.requestSearch||(r.event+' '+r.id+' '+(r.reference||'')).toLowerCase().includes(state.requestSearch.toLowerCase())));
  return heading('ADMIN WORKSPACE','Booking requests','Filter and review requests from all venues.',btn('Refresh','refresh-admin','','secondary','refresh'))+
  '<div class="tabs">'+statuses.map(x=>btn(x,'request-filter','data-value="'+x+'"','chip-btn '+(state.requestFilter===x?'active':''))).join('')+'</div>'+
  '<form id="requestFilters" class="filter-panel filters"><label>Venue<select name="hall">'+hallOptions(state.requestHall,true)+'</select></label><label>Search event or ID<input name="search" value="'+esc(state.requestSearch)+'" placeholder="Search requests"></label><button class="primary">Apply filters</button></form>'+
@@ -225,9 +225,8 @@ $('bookingForm').onsubmit=async e=>{
  submit.disabled=true;$('bookingMessage').textContent='Submitting request…';
  try{
   const r=await api('book',b);
-  state.saved=[{id:r.id,hall:b.hall,day:b.day,slot:b.slot,event:b.event,status:r.status},...state.saved].slice(0,30);persist();
-  $('bookingDialog').close();toast('Booking submitted. Your ID is saved in My bookings.');
-  location.hash='bookings';loadRange(true);
+  state.saved=[{id:r.reference||r.id,hall:b.hall,day:b.day,slot:b.slot,event:b.event,status:r.status},...state.saved].slice(0,30);persist();
+  $('bookingDialog').close();$('confirmedRef').value=r.reference||r.id;$('copyMessage').textContent='';$('confirmationDialog').showModal();loadRange(true);
  }catch(err){$('bookingMessage').textContent=err.message;$('bookingMessage').classList.add('error');await checkBookingSlots()}
 };
 $('menuToggle').onclick=()=>{
@@ -302,8 +301,8 @@ document.addEventListener('submit',async e=>{
  if(form.id==='trackForm'){
   const out=$('trackResult');out.textContent='Looking up booking…';
   try{
-   const r=await api('track',b);state.tracked[r.id]=r;
-   if(!state.saved.some(x=>x.id===r.id)){state.saved.unshift(r);persist()}
+   const r=await api('track',b);state.tracked[r.id]=r;state.tracked[r.reference||r.id]=r;
+   if(!state.saved.some(x=>x.id===r.id||x.id===r.reference)){state.saved.unshift({...r,id:r.reference||r.id});persist()}
    out.innerHTML=bookingSummary(r);
   }catch(err){out.textContent=err.message}
  }
@@ -337,3 +336,7 @@ setInterval(()=>{
   if(state.admin&&state.token)loadAdmin();
  }
 },45000);
+
+$('closeConfirmation').onclick=()=>$('confirmationDialog').close();
+$('viewBookings').onclick=()=>{$('confirmationDialog').close();location.hash='bookings'};
+$('copyRef').onclick=async()=>{const field=$('confirmedRef');try{await navigator.clipboard.writeText(field.value);$('copyMessage').textContent='Reference copied.'}catch{field.focus();field.select();$('copyMessage').textContent='Reference selected. Copy it using your device.'}};
