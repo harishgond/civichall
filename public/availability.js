@@ -17,9 +17,9 @@ export function availabilityLabel(rows,slot){
   const morning=rows.find(r=>occupied(r,'Morning'));
   const evening=rows.find(r=>occupied(r,'Evening'));
   if(!morning&&!evening)return 'Available';
-  if(morning&&evening)return morning.status==='Maintenance'&&evening.status==='Maintenance'?'Maintenance':'Full';
+  if(morning&&evening)return morning.status==='Maintenance'&&evening.status==='Maintenance'?'Maintenance':'Unavailable';
   return 'Unavailable';
  }
  const row=rows.find(r=>occupied(r,slot));
- return row?(row.status==='Maintenance'?'Maintenance':'Full'):'Available';
+ return row?(row.status==='Maintenance'?'Maintenance':'Unavailable'):'Available';
 }

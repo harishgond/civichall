@@ -61,14 +61,14 @@ for(let i=1;i<=7;i++){
  const full=await call('book',{...details,slot:'Full Day'});
  assert.equal(full.status,201);
  let fullRows=(await call('availability?hall=1&day='+day)).data;
- for(const slot of ['Morning','Evening','Full Day'])assert.equal(availabilityLabel(fullRows,slot),'Full');
+ for(const slot of ['Morning','Evening','Full Day'])assert.equal(availabilityLabel(fullRows,slot),'Unavailable');
  assert.equal((await call('book',details)).status,409);
  assert.equal((await call('book',{...details,slot:'Evening'})).status,409);
  assert.equal((await call('admin/status',{id:full.data.id,status:'Rejected'},true)).status,200);
  fullRows=(await call('availability?hall=1&day='+day)).data;
  for(const slot of ['Morning','Evening','Full Day'])assert.equal(availabilityLabel(fullRows,slot),'Available');
  assert.equal(availabilityLabel([{slot:'Morning',status:'Approved'}],'Full Day'),'Unavailable');
- assert.equal(availabilityLabel([{slot:'Morning',status:'Approved'},{slot:'Evening',status:'Pending'}],'Full Day'),'Full');
+ assert.equal(availabilityLabel([{slot:'Morning',status:'Approved'},{slot:'Evening',status:'Pending'}],'Full Day'),'Unavailable');
  assert.equal(availabilityLabel([{slot:'Full Day',status:'Maintenance'}],'Morning'),'Maintenance');
  assert.equal(availabilityLabel(null,'Morning'),'Unknown');
  const morning=await call('book',details);
@@ -81,10 +81,10 @@ for(let i=1;i<=7;i++){
  const changed=await call('track',{id:morning.data.reference,email:details.email});
  assert.equal(changed.data.slot,'Full Day');
  const changedRows=(await call('availability?hall=1&day='+day)).data;
- for(const slot of ['Morning','Evening'])assert.equal(availabilityLabel(changedRows,slot),'Full');
+ for(const slot of ['Morning','Evening'])assert.equal(availabilityLabel(changedRows,slot),'Unavailable');
  assert.equal((await call('book',{...details,slot:'Evening'})).status,409);
- assert.equal(availabilityLabel([{slot:'Full day (Morning + Evening)',status:'Approved'}],'Evening'),'Full');
- assert.equal(availabilityLabel([{slot:'full-day',status:'Pending'}],'Morning'),'Full');
+ assert.equal(availabilityLabel([{slot:'Full day (Morning + Evening)',status:'Approved'}],'Evening'),'Unavailable');
+ assert.equal(availabilityLabel([{slot:'full-day',status:'Pending'}],'Morning'),'Unavailable');
  console.log('Dashboard and full-day availability tests passed.');
 }finally{
  child.kill();
