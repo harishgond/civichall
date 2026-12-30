@@ -36,8 +36,9 @@ for(let i=1;i<=7;i++){
  assert.equal((await call('book',details)).status,409);
  const booking=await call('book',{...details,slot:'Evening'});
  assert.equal(booking.status,201);
+ const before=await call('track',{id:booking.data.reference,email:details.email});assert.equal(before.data.status,'Pending');
  assert.match(booking.data.reference,/^CH-[0-9A-F]{8}$/);
- assert.equal((await call('admin/status',{id:booking.data.id,status:'Approved'},true)).status,200);
+ const approval=await call('admin/status',{id:booking.data.id,status:'Approved'},true);assert.equal(approval.status,200);assert.equal(approval.data.status,'Approved');
  const tracked=await call('track',{id:booking.data.reference.toLowerCase(),email:details.email});
  assert.equal(tracked.data.status,'Approved');
  assert.equal((await call('admin/unblock',{id:block.data.id},true)).status,200);

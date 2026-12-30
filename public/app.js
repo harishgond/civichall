@@ -32,11 +32,18 @@ const slots=['Morning','Evening','Full Day'];
 const slotLabel=s=>s==='Full Day'?'Full Day · Morning + Evening':s;
 const visitorNav=[['home','Overview','home'],['explore','Explore halls','halls'],['availability','Availability','calendar'],['bookings','My bookings','ticket']];
 const adminNav=[['admin','Overview','admin'],['admin/requests','Booking requests','list'],['admin/schedule','Schedule & blocks','calendar']];
+const incomingUrl=new URL(location.href);
+const trackPrefill={id:incomingUrl.searchParams.get('id')||'',email:incomingUrl.searchParams.get('email')||''};
+if(incomingUrl.searchParams.has('id')||incomingUrl.searchParams.has('email')){
+ incomingUrl.searchParams.delete('id');incomingUrl.searchParams.delete('email');
+ history.replaceState(null,'',incomingUrl.pathname+incomingUrl.search+incomingUrl.hash);
+}
+const knownLookups=new Map();
 let saved=[];
 try{saved=JSON.parse(localStorage.getItem('civichall-bookings')||'[]');if(!Array.isArray(saved))saved=[]}catch{saved=[]}
 const state={halls:[],view:'home',admin:false,token:'',requests:[],blocks:[],adminError:'',range:[],rangeStart:'',rangeEnd:'',rangeError:'',rangeSeq:0,month:today.slice(0,7)+'-01',day:today,hall:'1',filters:{search:'',capacity:'',day:''},requestFilter:'All',requestHall:'',requestSearch:'',saved,tracked:{},adminLoading:false};
 async function api(path,body,token){
- const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(18000)});
+ const r=await fetch('/api/'+path,{cache:'no-store',method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(18000)});
  const data=await r.json();
  if(!r.ok)throw Error(data.error||'Request failed');
  return data;
@@ -68,6 +75,7 @@ function route(){
  render();
  loadRange(true);
  if(state.admin&&state.token)loadAdmin();
+ if(state.view==='bookings')refreshKnownBookings();
  if(raw==='book')openBooking(state.hall);
 }
 function shell(){
@@ -123,10 +131,35 @@ function calendar(){
 }
 function availability(){return heading('SLOT CALENDAR','Hall availability','Select a venue and date to see morning, evening and full-day availability.')+notice()+calendar()+'<p class="form-hint" style="margin-top:12px">Pending requests hold their slots. A full-day booking uses both time slots.</p>'}
 function bookingSummary(r){return '<article class="request-card"><div class="row-between"><h3>'+esc(r.event||hallName(r.hall))+'</h3>'+badge(r.status||'Pending')+'</div><div class="detail-grid"><span>'+icon('halls')+esc(hallName(r.hall))+'</span><span>'+icon('calendar')+dateLabel(r.day)+'</span><span>'+icon('clock')+esc(slotLabel(r.slot))+'</span></div><p class="form-hint">Booking reference · '+esc(r.reference||r.id)+'</p></article>'}
+function savedCards(){
+ if(!state.saved.length)return empty('No saved bookings','Requests submitted on this device will appear here. You can also track an existing request.','ticket');
+ return '<div class="stack">'+state.saved.map(r=>bookingSummary(state.tracked[r.id]||{...r,status:'Check status'}).replace('</article>','<div class="actions">'+btn('Track status','track-saved','data-id="'+esc(r.id)+'"','secondary','search')+'</div></article>')).join('')+'</div>';
+}
+function refreshSavedCards(){if($('savedBookings'))$('savedBookings').innerHTML=savedCards()}
+function showTracked(r){
+ const out=$('trackResult');if(!out)return;
+ out.dataset.reference=r.reference||r.id;
+ out.innerHTML=bookingSummary(r)+'<p class="form-hint">Status checked just now.</p>';
+}
+async function lookupBooking(id,email,save=false){
+ const r=await api('track',{id,email});
+ state.tracked[id]=r;state.tracked[r.id]=r;state.tracked[r.reference||r.id]=r;
+ knownLookups.set(id,email);knownLookups.set(r.reference||r.id,email);
+ if(save&&!state.saved.some(x=>x.id===r.id||x.id===r.reference||x.id===id)){state.saved.unshift({...r,id:r.reference||r.id});persist()}
+ refreshSavedCards();return r;
+}
+async function refreshKnownBookings(){
+ if(state.view!=='bookings'||document.hidden)return;
+ const seen=new Set();
+ await Promise.allSettled([...knownLookups].map(async ([id,email])=>{
+  const key=state.tracked[id]?.reference||state.tracked[id]?.id||id;if(seen.has(key))return;seen.add(key);
+  try{const r=await lookupBooking(id,email);const out=$('trackResult');if(out&&(out.dataset.reference===r.reference||out.dataset.reference===r.id))showTracked(r)}catch{}
+ }));
+}
 function bookings(){
  return heading('PERSONAL WORKSPACE','My bookings','Track a request using its short reference and the email used to submit it.',btn('New booking','book','data-hall="'+esc(state.hall)+'"','primary','plus'))+
- '<div class="split"><div><div class="section-head" style="margin-top:0"><h2>Saved on this device</h2></div>'+(state.saved.length?'<div class="stack">'+state.saved.map(r=>bookingSummary(state.tracked[r.id]||r).replace('</article>','<div class="actions">'+btn('Track status','track-saved','data-id="'+esc(r.id)+'"','secondary','search')+'</div></article>')).join('')+'</div>':empty('No saved bookings','Requests submitted on this device will appear here. You can also track an existing request.','ticket'))+'</div>'+
- '<div class="panel"><span class="eyebrow">LOOKUP</span><h3>Track a booking</h3><form id="trackForm" class="block-form" style="margin-top:14px"><label>Booking reference<input name="id" id="trackId" required placeholder="e.g. CH-1234ABCD"></label><label>Email address<input name="email" type="email" required placeholder="you@example.com"></label><button class="primary">Find booking</button><div id="trackResult" role="status"></div></form></div></div>';
+ '<div class="split"><div><div class="section-head" style="margin-top:0"><h2>Saved on this device</h2></div><div id="savedBookings">'+savedCards()+'</div></div>'+
+ '<div class="panel"><span class="eyebrow">LOOKUP</span><h3>Track a booking</h3><form id="trackForm" method="post" action="/api/track" class="block-form" style="margin-top:14px"><label>Booking reference<input name="id" id="trackId" required placeholder="e.g. CH-1234ABCD" value="'+esc(trackPrefill.id)+'"></label><label>Email address<input name="email" type="email" required placeholder="you@example.com" value="'+esc(trackPrefill.email)+'"></label><button class="primary" type="submit">Find booking</button><div id="trackResult" role="status" aria-live="polite"></div></form></div></div>';
 }
 function adminLogin(){
  return heading('ADMIN WORKSPACE','Administration dashboard','Review booking requests and manage hall availability.')+
@@ -228,7 +261,8 @@ $('bookingForm').onsubmit=async e=>{
  submit.disabled=true;$('bookingMessage').textContent='Submitting request…';
  try{
   const r=await api('book',b);
-  state.saved=[{id:r.reference||r.id,hall:b.hall,day:b.day,slot:b.slot,event:b.event,status:r.status},...state.saved].slice(0,30);persist();
+  const ref=r.reference||r.id;knownLookups.set(ref,b.email);state.tracked[ref]={id:r.id,reference:r.reference,hall:b.hall,day:b.day,slot:b.slot,event:b.event,status:r.status};
+  state.saved=[{id:ref,hall:b.hall,day:b.day,slot:b.slot,event:b.event},...state.saved].slice(0,30);persist();
   $('bookingDialog').close();$('confirmedRef').value=r.reference||r.id;$('copyMessage').textContent='';$('confirmationDialog').showModal();loadRange(true);
  }catch(err){$('bookingMessage').textContent=err.message;$('bookingMessage').classList.add('error');await checkBookingSlots()}
 };
@@ -257,8 +291,13 @@ document.addEventListener('click',async e=>{
    return;
   }
   if(action==='track-saved'){
-   $('trackId').value=el.dataset.id;$('trackId').scrollIntoView({behavior:'smooth',block:'center'});
-   $('trackId').form.elements.email.focus();return;
+   const id=el.dataset.id,email=knownLookups.get(id),form=$('trackForm');
+   form.elements.id.value=id;form.scrollIntoView({behavior:'smooth',block:'center'});
+   if(!email){form.elements.email.focus();return}
+   form.elements.email.value=email;
+   const out=$('trackResult');out.textContent='Checking current status…';
+   try{showTracked(await lookupBooking(id,email,true))}catch(err){out.textContent=err.message}
+   return;
   }
   if(action==='review'){
    el.disabled=true;
@@ -302,12 +341,11 @@ document.addEventListener('submit',async e=>{
   return;
  }
  if(form.id==='trackForm'){
-  const out=$('trackResult');out.textContent='Looking up booking…';
-  try{
-   const r=await api('track',b);state.tracked[r.id]=r;state.tracked[r.reference||r.id]=r;
-   if(!state.saved.some(x=>x.id===r.id||x.id===r.reference)){state.saved.unshift({...r,id:r.reference||r.id});persist()}
-   out.innerHTML=bookingSummary(r);
-  }catch(err){out.textContent=err.message}
+  const out=$('trackResult'),button=form.querySelector('button');
+  out.textContent='Checking current status…';button.disabled=true;
+  try{showTracked(await lookupBooking(b.id.trim(),b.email.trim(),true));trackPrefill.id='';trackPrefill.email=''}
+  catch(err){out.textContent=err.message}
+  finally{button.disabled=false}
  }
 });
 function addAdminLogout(){
@@ -330,6 +368,7 @@ function listen(){
  feed.addEventListener('updates',()=>{
   if(['home','explore','availability','admin/schedule'].includes(state.view)&&!$('bookingDialog').open)loadRange(false);
   if(state.admin&&state.token&&!document.activeElement?.closest('form'))loadAdmin();
+  refreshKnownBookings();
  });
 }
 listen();
@@ -337,8 +376,10 @@ setInterval(()=>{
  if(!document.hidden&&!$('bookingDialog').open&&!document.activeElement?.closest('form')){
   if(['home','explore','availability','admin/schedule'].includes(state.view))loadRange(true);
   if(state.admin&&state.token)loadAdmin();
+  refreshKnownBookings();
  }
-},45000);
+},30000);
+window.addEventListener('focus',refreshKnownBookings);
 
 $('closeConfirmation').onclick=()=>$('confirmationDialog').close();
 $('viewBookings').onclick=()=>{$('confirmationDialog').close();location.hash='bookings'};

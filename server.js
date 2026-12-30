@@ -55,7 +55,7 @@ function validDay(day){return typeof day==='string' && /^\d{4}-\d{2}-\d{2}$/.tes
 const halls=[['V.V. Pura Cultural Auditorium','V.V. Puram',650,28000,'Stage audio · Central AC · Green rooms'],['BIT Alumni Seminar Hall','K.R. Road',240,12500,'Projector · Wi-Fi · Central AC'],['K.R. Road Grand Banquet Hall','K.R. Road',800,35000,'Kitchen · Parking · Dining hall'],['South End Community Center','Jayanagar',350,15000,'Courtyard · PA system · Ramp'],['Basavanagudi Community Hall','Basavanagudi',420,18000,'Stage · Dining area · Parking'],['Malleshwaram Community Pavilion','Malleshwaram',300,16000,'Courtyard · Central AC · Catering'],['Indiranagar Civic Hall','Indiranagar',500,24000,'Stage audio · Lift access · Green rooms']].map(([name,area,capacity,price,features],i)=>({id:String(i+1),name,area,capacity,price,features,sample:i>=4}));
 createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost'),p=u.pathname;
- const send=(n,v)=>{res.writeHead(n,{'Content-Type':'application/json'});res.end(JSON.stringify(v))};
+ const send=(n,v)=>{res.writeHead(n,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(v))};
  try {
  if(p==='/api/live-updates' && req.method==='GET'){
   await ensureDatabase();
@@ -133,11 +133,11 @@ createServer(async(req,res)=>{
  const id=String(b.id);
  const results=await batch([
  ["INSERT INTO booking_updates(id,booking_id,status,created_at) SELECT ?,id,?,? FROM bookings WHERE id=? AND status='Pending' RETURNING id",[randomUUID(),b.status,new Date().toISOString(),id]],
- ["UPDATE bookings SET status=? WHERE id=? AND status='Pending' RETURNING id",[b.status,id]],
+ ["UPDATE bookings SET status=? WHERE id=? AND status='Pending' RETURNING id,status",[b.status,id]],
  ["DELETE FROM slots WHERE id=? AND ?='Rejected' AND EXISTS (SELECT 1 FROM bookings WHERE id=? AND status='Rejected')",[id,b.status,id]]
  ]);
  const changed=results[1].length>0;
- return changed?send(200,{ok:true}):send(409,{error:'Not pending'});
+ return changed?send(200,{ok:true,status:results[1][0].status}):send(409,{error:'Not pending'});
  }
  }
  if(p.startsWith('/api/'))return send(404,{error:'Not found'});
