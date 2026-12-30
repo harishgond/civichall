@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/live.mjs"
+    "test": "node tests/live.mjs && node tests/dashboard.mjs"
   },
   "engines": {
     "node": ">=22.13"

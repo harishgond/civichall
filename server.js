@@ -39,11 +39,13 @@ function ensureDatabase(){
   initialization=(async()=>{
 await query('CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY,hall TEXT,day TEXT,slot TEXT,event TEXT,email TEXT,status TEXT)');
 await query('CREATE TABLE IF NOT EXISTS slots(hall TEXT,day TEXT,slot TEXT,id TEXT,PRIMARY KEY(hall,day,slot))');
+await query('CREATE TABLE IF NOT EXISTS hall_blocks(id TEXT PRIMARY KEY,hall TEXT NOT NULL,day TEXT NOT NULL,slot TEXT NOT NULL,reason TEXT NOT NULL)');
 await query('CREATE TABLE IF NOT EXISTS booking_updates(id TEXT PRIMARY KEY, booking_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL)');
   })().catch(e=>{initialization=undefined;throw e});
  }
  return initialization;
 }
+function validDay(day){return typeof day==='string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10)===day}
 const halls=[['V.V. Pura Cultural Auditorium','V.V. Puram',650,28000,'Stage audio · Central AC · Green rooms'],['BIT Alumni Seminar Hall','K.R. Road',240,12500,'Projector · Wi-Fi · Central AC'],['K.R. Road Grand Banquet Hall','K.R. Road',800,35000,'Kitchen · Parking · Dining hall'],['South End Community Center','Jayanagar',350,15000,'Courtyard · PA system · Ramp']].map(([name,area,capacity,price,features],i)=>({id:String(i+1),name,area,capacity,price,features}));
 createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost'),p=u.pathname;
@@ -70,7 +72,13 @@ createServer(async(req,res)=>{
  if(p==='/api/halls' && req.method==='GET')return send(200,halls);
  if(p.startsWith('/api/'))await ensureDatabase();
  if(p==='/api/db-status' && req.method==='GET'){await query('SELECT 1');return send(200,{database:'connected'})}
- if(p==='/api/availability' && req.method==='GET')return send(200,await query('SELECT slot,status FROM bookings WHERE hall=? AND day=? AND status<>?',[u.searchParams.get('hall'),u.searchParams.get('day'),'Rejected']));
+ if(p==='/api/availability-range' && req.method==='GET'){
+  const start=u.searchParams.get('start'),end=u.searchParams.get('end');
+  if(!validDay(start)||!validDay(end)||end<start||Date.parse(end)-Date.parse(start)>62*86400000)return send(400,{error:'Choose a date range of up to 63 days'});
+  const rows=await query("SELECT hall,day,slot,status FROM bookings WHERE day>=? AND day<=? AND status<>'Rejected' UNION ALL SELECT hall,day,slot,'Maintenance' AS status FROM hall_blocks WHERE day>=? AND day<=?",[start,end,start,end]);
+  return send(200,rows);
+ }
+ if(p==='/api/availability' && req.method==='GET')return send(200,await query("SELECT slot,status FROM bookings WHERE hall=? AND day=? AND status<>'Rejected' UNION ALL SELECT slot,'Maintenance' AS status FROM hall_blocks WHERE hall=? AND day=?",[u.searchParams.get('hall'),u.searchParams.get('day'),u.searchParams.get('hall'),u.searchParams.get('day')]));
  let b={};if(req.method==='POST'){let s='';for await(const c of req){s+=c;if(s.length>12000)throw Error()}b=JSON.parse(s)}
  if(p==='/api/book' && req.method==='POST'){
  if(!halls.some(h=>h.id===b.hall)||!['Morning','Evening','Full Day'].includes(b.slot)||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Number.isFinite(Date.parse(b.day))||b.day<new Date().toISOString().slice(0,10)||typeof b.event!=='string'||!b.event.trim()||b.event.length>160||typeof b.email!=='string'||!b.email.includes('@')||b.email.length>254)return send(400,{error:'Check booking details'});
@@ -87,6 +95,20 @@ createServer(async(req,res)=>{
  if(p==='/api/track' && req.method==='POST'){const [r]=await query('SELECT id,hall,day,slot,event,status FROM bookings WHERE id=? AND email=?',[String(b.id||''),String(b.email||'')]);return send(r?200:404,r||{error:'Booking not found'})}
  if(p.startsWith('/api/admin')){
  if(!process.env.ADMIN_TOKEN||req.headers.authorization!=='Bearer '+process.env.ADMIN_TOKEN)return send(403,{error:'Admin token required'});
+ if(p==='/api/admin/blocks' && req.method==='GET')return send(200,await query('SELECT * FROM hall_blocks ORDER BY day,hall'));
+ if(p==='/api/admin/blocks' && req.method==='POST'){
+  if(!halls.some(h=>h.id===b.hall)||!validDay(b.day)||b.day<new Date().toISOString().slice(0,10)||!['Morning','Evening','Full Day'].includes(b.slot)||!['Maintenance','Private event','Other'].includes(b.reason))return send(400,{error:'Check the block details'});
+  const id=randomUUID(),statements=[['INSERT INTO hall_blocks(id,hall,day,slot,reason) VALUES(?,?,?,?,?)',[id,b.hall,b.day,b.slot,b.reason]]];
+  for(const slot of b.slot==='Full Day'?['Morning','Evening']:[b.slot])statements.push(['INSERT INTO slots(hall,day,slot,id) VALUES(?,?,?,?)',[b.hall,b.day,slot,id]]);
+  statements.push(['INSERT INTO booking_updates(id,booking_id,status,created_at) VALUES(?,?,?,?)',[randomUUID(),id,'Blocked',new Date().toISOString()]]);
+  try{await batch(statements)}catch(e){if(e.code==='23505'||String(e.message).includes('UNIQUE constraint'))return send(409,{error:'This slot is already booked or blocked'});throw e}
+  return send(201,{id});
+ }
+ if(p==='/api/admin/unblock' && req.method==='POST'){
+  const id=String(b.id||'');
+  const results=await batch([['INSERT INTO booking_updates(id,booking_id,status,created_at) SELECT ?,id,?,? FROM hall_blocks WHERE id=?',[randomUUID(),'Available',new Date().toISOString(),id]],['DELETE FROM slots WHERE id=? AND EXISTS (SELECT 1 FROM hall_blocks WHERE id=?)',[id,id]],['DELETE FROM hall_blocks WHERE id=? RETURNING id',[id]]]);
+  return results[2].length?send(200,{ok:true}):send(404,{error:'Block not found'});
+ }
  if(p==='/api/admin' && req.method==='GET')return send(200,await query('SELECT * FROM bookings ORDER BY day DESC'));
  if(p==='/api/admin/status' && req.method==='POST'){
  if(!['Approved','Rejected'].includes(b.status))return send(400,{error:'Invalid status'});

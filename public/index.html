@@ -1,9 +1,52 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CivicHall</title><link rel="stylesheet" href="/style.css"></head><body>
-<header><strong>◈ CivicHall Bengaluru</strong><nav><a href="#venues">Venues</a><a href="#calendar">Calendar</a><a href="#track">Track</a><a href="#admin">Admin</a></nav></header>
-<main><section class="hero"><small>COMMUNITY HALL BOOKING SYSTEM</small><h1>Reserve Premier Community Halls Across Bengaluru</h1><p>Explore venues, check availability and submit booking requests.</p><a class="button" href="#venues">Explore venues</a> <a href="#track">Track my booking →</a></section>
-<section><h2>Quick Availability Finder</h2><form id="filter"><label>Event date<input type="date" id="filterDay"></label><label>Minimum capacity<input type="number" id="capacity" min="0" placeholder="250"></label><button>Filter venues</button><button type="reset">Reset</button></form></section>
-<section id="venues"><small>INSTITUTIONAL & CIVIC VENUES</small><h2>Bengaluru Community Halls</h2><div id="cards"></div></section>
-<section id="calendar"><h2>Interactive Availability Calendar</h2><label>Select venue<select id="venue"></select></label><div class="bar"><button id="prev">←</button><strong id="month"></strong><button id="next">→</button></div><div id="grid"></div><p id="availability">Select a date to inspect slots.</p></section>
-<section id="book"><h2>Submit Booking Request</h2><form id="booking"><label>Venue<select name="hall" id="bookHall"></select></label><label>Date<input name="day" type="date" required></label><label>Slot<select name="slot"><option>Morning</option><option>Evening</option><option>Full Day</option></select></label><label>Event name<input name="event" required maxlength="160"></label><label>Email<input name="email" type="email" required></label><button>Submit request</button></form><p id="result" role="status"></p></section>
-<section><h2>Live booking activity</h2><p id="liveState">Connecting…</p><ul id="liveUpdates"></ul></section><section id="track"><h2>Track My Booking</h2><form id="tracking"><label>Booking ID<input name="id" required></label><label>Email<input name="email" type="email" required></label><button>Track</button></form><p id="tracked"></p></section>
-<section id="admin"><h2>Administration Portal</h2><form id="login"><label>Admin token<input name="token" type="password" required></label><button>Load requests</button></form><div id="requests"></div></section></main><footer id="team"></footer><script type="module" src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173b34">
+<title>CivicHall | Booking workspace</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#home" aria-label="CivicHall home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M5 14 20 5l15 9H5Zm3 17h24M6 35h28M11 17v11m9-11v11m9-11v11" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span><b>CivicHall</b><small>BENGALURU</small></span>
+    </a>
+    <div class="rail-label" id="railLabel">VISITOR WORKSPACE</div>
+    <nav id="navigation" aria-label="Workspace navigation"></nav>
+    <div class="rail-bottom">
+      <div class="rail-switch" id="workspaceSwitch"></div>
+      <div class="rail-foot">Community spaces · Bengaluru</div>
+    </div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <button class="menu-toggle" id="menuToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+      <div class="crumb"><span id="workspaceName">Visitor workspace</span><span class="crumb-sep">/</span><b id="pageName">Overview</b></div>
+      <div class="top-date" id="today"></div>
+    </header>
+    <main id="main" tabindex="-1"><div class="loading">Loading CivicHall…</div></main>
+  </div>
+</div>
+<dialog id="bookingDialog" aria-labelledby="dialogTitle">
+  <div class="dialog-head"><div><span class="eyebrow">BOOKING REQUEST</span><h2 id="dialogTitle">Reserve a hall</h2></div><button class="icon-btn" id="closeDialog" aria-label="Close booking form">×</button></div>
+  <form id="bookingForm">
+    <label>Venue<select name="hall" id="bookingHall" required></select></label>
+    <div class="form-row">
+      <label>Event date<input type="date" name="day" id="bookingDay" required></label>
+      <label>Time slot<select name="slot" id="bookingSlot" required><option>Morning</option><option>Evening</option><option>Full Day</option></select></label>
+    </div>
+    <p class="form-hint" id="slotHint">Choose a date to check availability.</p>
+    <label>Event name<input name="event" maxlength="160" placeholder="e.g. Community conference" required></label>
+    <label>Email address<input name="email" type="email" placeholder="you@example.com" required></label>
+    <div class="estimate" id="estimate"></div>
+    <button class="primary full" type="submit">Submit booking request</button>
+    <p id="bookingMessage" class="form-message" role="status"></p>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

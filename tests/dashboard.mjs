@@ -1,0 +1,43 @@
+import {spawn} from 'node:child_process';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve,dirname,basename} from 'node:path';
+import assert from 'node:assert/strict';
+
+const dir=mkdtempSync(join(tmpdir(),'civichall-dashboard-'));
+const port=33000+Math.floor(Math.random()*10000);
+const child=spawn(process.execPath,['server.js'],{
+ cwd:process.cwd(),stdio:'ignore',
+ env:{...process.env,DATABASE_URL:'',DB_PATH:join(dir,'test.db'),PORT:String(port),ADMIN_TOKEN:'test-only'}
+});
+const base='http://localhost:'+port;
+const day=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+async function call(path,body,admin=false){
+ const r=await fetch(base+'/api/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(admin?{Authorization:'Bearer test-only'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ return {status:r.status,data:await r.json()};
+}
+try{
+ let ready=false;
+ for(let i=0;i<80;i++){try{if((await fetch(base+'/api/halls')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
+ assert(ready,'Server must start');
+ const block=await call('admin/blocks',{hall:'1',day,slot:'Morning',reason:'Maintenance'},true);
+ assert.equal(block.status,201);
+ const range=await call('availability-range?start='+day+'&end='+day);
+ assert(range.data.some(r=>r.hall==='1'&&r.status==='Maintenance'));
+ const details={hall:'1',day,slot:'Morning',event:'Dashboard test',email:'test@example.test'};
+ assert.equal((await call('book',details)).status,409);
+ const booking=await call('book',{...details,slot:'Evening'});
+ assert.equal(booking.status,201);
+ assert.equal((await call('admin/status',{id:booking.data.id,status:'Approved'},true)).status,200);
+ const tracked=await call('track',{id:booking.data.id,email:details.email});
+ assert.equal(tracked.data.status,'Approved');
+ assert.equal((await call('admin/unblock',{id:block.data.id},true)).status,200);
+ const after=await call('availability?hall=1&day='+day);
+ assert(!after.data.some(r=>r.status==='Maintenance'));
+ assert(after.data.some(r=>r.status==='Approved'&&r.slot==='Evening'));
+ console.log('Dashboard test passed: block, conflict, booking, approval, tracking and unblock.');
+}finally{
+ child.kill();
+ await new Promise(r=>{if(child.exitCode!==null)return r();child.once('exit',r);setTimeout(r,1500).unref()});
+ if(dirname(resolve(dir))===resolve(tmpdir())&&basename(dir).startsWith('civichall-dashboard-'))try{rmSync(dir,{recursive:true,force:true})}catch{}
+}
