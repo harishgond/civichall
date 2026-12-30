@@ -105,7 +105,7 @@ function venueCard(h){
 function home(){
  const known=!!state.rangeStart&&!state.rangeError;
  const avail=known?state.halls.filter(h=>availableCount(h.id,today)>0).length:'—';
- return heading('CIVICHALL WORKSPACE','Welcome to CivicHall','Find a community space and manage your booking in one place.')+
+ return heading('VENUESPHERE WORKSPACE','Welcome to VenueSphere','Find a community space and manage your booking in one place.')+
  '<section class="hero-panel"><div class="hero-copy"><span class="eyebrow">BENGALURU COMMUNITY SPACES</span><h1>Find a hall for your next event.</h1><p>Compare venues, check time slots and send a booking request in a few steps.</p><div class="actions"><a class="primary" href="#explore">'+icon('search')+'Explore halls</a><a class="secondary" href="#availability">'+icon('calendar')+'Check dates</a></div></div><div class="hero-art">'+art(0,true)+'</div></section>'+
  '<div class="stats">'+stat('Community halls',state.halls.length,'halls')+stat('Halls available today',avail,'calendar')+stat('Largest capacity',state.halls.length?Math.max(...state.halls.map(h=>h.capacity))+' guests':'—','people')+'</div>'+notice()+
  '<div class="section-head"><div><span class="eyebrow">VENUE DIRECTORY</span><h2>Explore community halls</h2></div><a class="subtle" href="#explore">View all halls '+icon('arrow')+'</a></div><div class="venue-grid">'+state.halls.slice(0,2).map(venueCard).join('')+'</div>';
@@ -179,8 +179,11 @@ function adminLogin(){
  '<div class="panel login-panel"><span class="eyebrow">ADMIN ACCESS</span><h3>Open your workspace</h3><p class="muted">Enter the existing admin token to load requests and schedule controls.</p><form id="adminLogin" style="margin-top:15px"><label>Admin token<input name="token" type="password" required autocomplete="current-password"></label><button class="primary">Open dashboard</button><p id="adminLoginError" class="form-message error">'+esc(state.adminError)+'</p></form></div>';
 }
 function requestCard(r){
- const controls=r.status==='Pending'?'<div class="actions">'+btn('Reject','review','data-id="'+esc(r.id)+'" data-status="Rejected"','secondary danger')+btn('Approve','review','data-id="'+esc(r.id)+'" data-status="Approved"','primary','check')+'</div>':'';
- return bookingSummary(r).replace('</article>',controls+'</article>');
+ let controls='';
+ if(r.status==='Pending')controls=btn('Reject','review','data-id="'+esc(r.id)+'" data-status="Rejected"','secondary danger')+btn('Approve','review','data-id="'+esc(r.id)+'" data-status="Approved"','primary','check');
+ if(r.status==='Approved')controls=btn('Mark completed','review','data-id="'+esc(r.id)+'" data-status="Completed"','secondary','check');
+ if(r.status==='Rejected'||r.status==='Completed')controls=btn('Delete booking','delete-booking','data-id="'+esc(r.id)+'"','secondary danger');
+ return bookingSummary(r).replace('</article>',(controls?'<div class="actions">'+controls+'</div>':'')+'</article>');
 }
 function adminOverview(){
  const pending=state.requests.filter(r=>r.status==='Pending'),approved=state.requests.filter(r=>r.status==='Approved');
@@ -191,7 +194,7 @@ function adminOverview(){
  '<div class="section-head"><div><span class="eyebrow">SCHEDULE</span><h2>Manage availability</h2></div><a class="secondary" href="#admin/schedule">'+icon('calendar')+'Open schedule</a></div>';
 }
 function adminRequests(){
- const statuses=['All','Pending','Approved','Rejected'];
+ const statuses=['All','Pending','Approved','Rejected','Completed'];
  const list=state.requests.filter(r=>(state.requestFilter==='All'||r.status===state.requestFilter)&&(!state.requestHall||r.hall===state.requestHall)&&(!state.requestSearch||(r.event+' '+r.id+' '+(r.reference||'')).toLowerCase().includes(state.requestSearch.toLowerCase())));
  return heading('ADMIN WORKSPACE','Booking requests','Filter and review requests from all venues.',btn('Refresh','refresh-admin','','secondary','refresh'))+
  '<div class="tabs">'+statuses.map(x=>btn(x,'request-filter','data-value="'+x+'"','chip-btn '+(state.requestFilter===x?'active':''))).join('')+'</div>'+
@@ -314,9 +317,16 @@ document.addEventListener('click',async e=>{
    return;
   }
   if(action==='review'){
+   if(el.dataset.status==='Completed'&&!confirm('Mark this event as completed?'))return;
    el.disabled=true;
    await api('admin/status',{id:el.dataset.id,status:el.dataset.status},state.token);
    toast('Request '+el.dataset.status.toLowerCase()+'.');await loadAdmin();loadRange(true);return;
+  }
+  if(action==='delete-booking'){
+   if(!confirm('Permanently delete this booking and its stored details? This cannot be undone.'))return;
+   el.disabled=true;
+   await api('admin/delete-booking',{id:el.dataset.id},state.token);
+   toast('Booking deleted.');await loadAdmin();loadRange(true);return;
   }
   if(action==='unblock'){
    if(!confirm('Remove this block and make its slot available again?'))return;
@@ -324,7 +334,7 @@ document.addEventListener('click',async e=>{
    toast('Block removed.');await loadAdmin();loadRange(true);return;
   }
   if(action==='admin-logout'){
-   state.token='';state.requests=[];state.blocks=[];state.adminError='';render();return;
+   state.token='';state.requests=[];state.blocks=[];state.adminError='';location.hash='home';route();return;
   }
  }catch(err){el.disabled=false;toast(err.message)}
 });
@@ -367,7 +377,7 @@ $('today').innerHTML=icon('calendar')+new Date().toLocaleDateString('en-IN',{wee
 window.addEventListener('hashchange',route);
 async function start(){
  try{state.halls=await api('halls');state.hall=state.halls[0]?.id||'1';route()}
- catch(err){$('main').innerHTML=empty('Unable to load CivicHall','Please reload the page to try again.','refresh')}
+ catch(err){$('main').innerHTML=empty('Unable to load VenueSphere','Please reload the page to try again.','refresh')}
 }
 start();
 let feed;

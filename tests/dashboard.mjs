@@ -45,7 +45,19 @@ for(let i=1;i<=7;i++){
  const after=await call('availability?hall=1&day='+day);
  assert(!after.data.some(r=>r.status==='Maintenance'));
  assert(after.data.some(r=>r.status==='Approved'&&r.slot==='Evening'));
- console.log('Dashboard test passed: block, conflict, booking, approval, tracking and unblock.');
+ assert.equal((await call('admin/delete-booking',{id:booking.data.id},true)).status,409);
+ const completed=await call('admin/status',{id:booking.data.id,status:'Completed'},true);
+ assert.equal(completed.status,200);assert.equal(completed.data.status,'Completed');
+ assert.equal((await call('track',{id:booking.data.reference,email:details.email})).data.status,'Completed');
+ assert.equal((await call('admin/delete-booking',{id:booking.data.id},true)).status,200);
+ assert.equal((await call('track',{id:booking.data.reference,email:details.email})).status,404);
+ const rejected=await call('book',{...details,slot:'Evening'});
+ assert.equal(rejected.status,201);
+ assert.equal((await call('admin/status',{id:rejected.data.id,status:'Rejected'},true)).status,200);
+ assert.equal((await call('admin/delete-booking',{id:rejected.data.id},true)).status,200);
+ assert.equal((await call('track',{id:rejected.data.reference,email:details.email})).status,404);
+ assert(!(await call('admin',null,true)).data.some(r=>r.id===booking.data.id||r.id===rejected.data.id));
+ console.log('Dashboard test passed: booking, approval, completion, rejection, deletion and availability.');
 }finally{
  child.kill();
  await new Promise(r=>{if(child.exitCode!==null)return r();child.once('exit',r);setTimeout(r,1500).unref()});

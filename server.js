@@ -128,16 +128,28 @@ createServer(async(req,res)=>{
   return results[2].length?send(200,{ok:true}):send(404,{error:'Block not found'});
  }
  if(p==='/api/admin' && req.method==='GET')return send(200,await query('SELECT b.*,r.reference FROM bookings b LEFT JOIN booking_refs r ON r.booking_id=b.id ORDER BY b.day DESC'));
+ if(p==='/api/admin/delete-booking' && req.method==='POST'){
+  const id=String(b.id||'');
+  const eligible="EXISTS (SELECT 1 FROM bookings WHERE id=? AND status IN ('Rejected','Completed'))";
+  const results=await batch([
+   ['DELETE FROM slots WHERE id=? AND '+eligible,[id,id]],
+   ['DELETE FROM booking_refs WHERE booking_id=? AND '+eligible,[id,id]],
+   ['DELETE FROM booking_updates WHERE booking_id=? AND '+eligible,[id,id]],
+   ["DELETE FROM bookings WHERE id=? AND status IN ('Rejected','Completed') RETURNING id",[id]]
+  ]);
+  return results[3].length?send(200,{ok:true}):send(409,{error:'Only rejected or completed bookings can be deleted'});
+ }
  if(p==='/api/admin/status' && req.method==='POST'){
- if(!['Approved','Rejected'].includes(b.status))return send(400,{error:'Invalid status'});
+ if(!['Approved','Rejected','Completed'].includes(b.status))return send(400,{error:'Invalid status'});
  const id=String(b.id);
+ const previous=b.status==='Completed'?'Approved':'Pending';
  const results=await batch([
- ["INSERT INTO booking_updates(id,booking_id,status,created_at) SELECT ?,id,?,? FROM bookings WHERE id=? AND status='Pending' RETURNING id",[randomUUID(),b.status,new Date().toISOString(),id]],
- ["UPDATE bookings SET status=? WHERE id=? AND status='Pending' RETURNING id,status",[b.status,id]],
+ ["INSERT INTO booking_updates(id,booking_id,status,created_at) SELECT ?,id,?,? FROM bookings WHERE id=? AND status=? RETURNING id",[randomUUID(),b.status,new Date().toISOString(),id,previous]],
+ ["UPDATE bookings SET status=? WHERE id=? AND status=? RETURNING id,status",[b.status,id,previous]],
  ["DELETE FROM slots WHERE id=? AND ?='Rejected' AND EXISTS (SELECT 1 FROM bookings WHERE id=? AND status='Rejected')",[id,b.status,id]]
  ]);
  const changed=results[1].length>0;
- return changed?send(200,{ok:true,status:results[1][0].status}):send(409,{error:'Not pending'});
+ return changed?send(200,{ok:true,status:results[1][0].status}):send(409,{error:'Booking status has changed'});
  }
  }
  if(p.startsWith('/api/'))return send(404,{error:'Not found'});
@@ -146,4 +158,4 @@ createServer(async(req,res)=>{
  if(!files[p]||req.method!=='GET')return send(404,{error:'Not found'});
  const f=files[p];res.writeHead(200,{'Content-Type':f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':f.endsWith('jpg')?'image/jpeg':'text/javascript'});res.end(readFileSync(new URL('./public/'+f,import.meta.url)));
  }catch(e){console.error('Database or request failed:',databaseErrorCategory(e), /^[0-9A-Z]{5}$/.test(String(e.code||'')) ? e.code : '');if(!res.headersSent)send(503,{error:'Service temporarily unavailable'})}
-}).listen(process.env.PORT||3000,()=>console.log('CivicHall listening on '+(process.env.PORT||3000)));
+}).listen(process.env.PORT||3000,()=>console.log('VenueSphere listening on '+(process.env.PORT||3000)));

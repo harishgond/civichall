@@ -1,4 +1,4 @@
-# CivicHall free hosting guide
+# VenueSphere free hosting guide
 
 ## 1. Local project
 Open PowerShell in the project folder.
@@ -10,7 +10,7 @@ npm test
 The test uses a temporary SQLite database. It checks that a booking reaches the local event subscriber. Node 22.13 or newer is required.
 
 ## 2. Neon database
-Open https://console.neon.tech and select your CivicHall project and production branch. Use Connect to copy the PostgreSQL connection string. Keep the string private. Use the full connection string shown by Neon, including its query parameters.
+Open https://console.neon.tech and select your VenueSphere project and production branch. Use Connect to copy the PostgreSQL connection string. Keep the string private. Use the full connection string shown by Neon, including its query parameters.
 
 ## 3. Publish this fix
 In the same project folder:

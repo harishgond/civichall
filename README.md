@@ -1,4 +1,4 @@
-# CivicHall
+# VenueSphere
 Requires Node.js 22.13 or newer. Run npm start and open http://localhost:3000.
 Set ADMIN_TOKEN in PowerShell with $env:ADMIN_TOKEN='choose-a-long-random-token' before starting to enable the administration portal.
 Edit public/team.js to replace team members and college. Venue data is in server.js.
