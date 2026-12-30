@@ -1,5 +1,14 @@
+export function normalizeSlot(value){
+ const text=String(value||'').trim();
+ if(/^full[ _-]*day\b/i.test(text))return 'Full Day';
+ if(/^morning\b/i.test(text))return 'Morning';
+ if(/^evening\b/i.test(text))return 'Evening';
+ return text;
+}
+
 export function occupied(row,slot){
- return row.slot==='Full Day'||slot==='Full Day'||row.slot===slot;
+ const existing=normalizeSlot(row.slot),wanted=normalizeSlot(slot);
+ return existing==='Full Day'||wanted==='Full Day'||existing===wanted;
 }
 
 export function availabilityLabel(rows,slot){

@@ -1,3 +1,4 @@
+import {normalizeSlot,occupied} from './public/availability.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
@@ -82,12 +83,17 @@ createServer(async(req,res)=>{
   const start=u.searchParams.get('start'),end=u.searchParams.get('end');
   if(!validDay(start)||!validDay(end)||end<start||Date.parse(end)-Date.parse(start)>62*86400000)return send(400,{error:'Choose a date range of up to 63 days'});
   const rows=await query("SELECT hall,day,slot,status FROM bookings WHERE day>=? AND day<=? AND status<>'Rejected' UNION ALL SELECT hall,day,slot,'Maintenance' AS status FROM hall_blocks WHERE day>=? AND day<=?",[start,end,start,end]);
-  return send(200,rows);
+  return send(200,rows.map(r=>({...r,slot:normalizeSlot(r.slot)})));
  }
- if(p==='/api/availability' && req.method==='GET')return send(200,await query("SELECT slot,status FROM bookings WHERE hall=? AND day=? AND status<>'Rejected' UNION ALL SELECT slot,'Maintenance' AS status FROM hall_blocks WHERE hall=? AND day=?",[u.searchParams.get('hall'),u.searchParams.get('day'),u.searchParams.get('hall'),u.searchParams.get('day')]));
+ if(p==='/api/availability' && req.method==='GET'){
+  const rows=await query("SELECT slot,status FROM bookings WHERE hall=? AND day=? AND status<>'Rejected' UNION ALL SELECT slot,'Maintenance' AS status FROM hall_blocks WHERE hall=? AND day=?",[u.searchParams.get('hall'),u.searchParams.get('day'),u.searchParams.get('hall'),u.searchParams.get('day')]);
+  return send(200,rows.map(r=>({...r,slot:normalizeSlot(r.slot)})));
+ }
  let b={};if(req.method==='POST'){let s='';for await(const c of req){s+=c;if(s.length>12000)throw Error()}b=JSON.parse(s)}
  if(p==='/api/book' && req.method==='POST'){
  if(!halls.some(h=>h.id===b.hall)||!['Morning','Evening','Full Day'].includes(b.slot)||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Number.isFinite(Date.parse(b.day))||b.day<new Date().toISOString().slice(0,10)||typeof b.event!=='string'||!b.event.trim()||b.event.length>160||typeof b.email!=='string'||!b.email.includes('@')||b.email.length>254)return send(400,{error:'Check booking details'});
+ const existing=await query("SELECT slot FROM bookings WHERE hall=? AND day=? AND status<>'Rejected' UNION ALL SELECT slot FROM hall_blocks WHERE hall=? AND day=?",[b.hall,b.day,b.hall,b.day]);
+ if(existing.some(r=>occupied(r,b.slot)))return send(409,{error:'Slot already reserved'});
  const id=randomUUID();
  let reference;
  for(let attempt=0;attempt<5;attempt++){
@@ -128,6 +134,25 @@ createServer(async(req,res)=>{
   return results[2].length?send(200,{ok:true}):send(404,{error:'Block not found'});
  }
  if(p==='/api/admin' && req.method==='GET')return send(200,await query('SELECT b.*,r.reference FROM bookings b LEFT JOIN booking_refs r ON r.booking_id=b.id ORDER BY b.day DESC'));
+ if(p==='/api/admin/full-day' && req.method==='POST'){
+  const id=String(b.id||'');
+  const [booking]=await query("SELECT id,hall,day,slot,status FROM bookings WHERE id=? AND status IN ('Pending','Approved')",[id]);
+  if(!booking)return send(409,{error:'Only active bookings can be changed'});
+  const current=normalizeSlot(booking.slot);
+  if(current==='Full Day')return send(200,{ok:true});
+  if(!['Morning','Evening'].includes(current))return send(400,{error:'Unknown booking slot'});
+  const others=await query("SELECT slot FROM bookings WHERE hall=? AND day=? AND id<>? AND status<>'Rejected' UNION ALL SELECT slot FROM hall_blocks WHERE hall=? AND day=?",[booking.hall,booking.day,id,booking.hall,booking.day]);
+  if(others.length)return send(409,{error:'The other slot is already reserved'});
+  const other=current==='Morning'?'Evening':'Morning';
+  try{
+   const results=await batch([
+    ["INSERT INTO slots(hall,day,slot,id) SELECT hall,day,?,id FROM bookings WHERE id=? AND slot=? AND status IN ('Pending','Approved') AND NOT EXISTS (SELECT 1 FROM slots WHERE id=? AND slot=?)",[other,id,booking.slot,id,other]],
+    ["UPDATE bookings SET slot='Full Day' WHERE id=? AND slot=? AND status IN ('Pending','Approved') RETURNING id",[id,booking.slot]],
+    ["INSERT INTO booking_updates(id,booking_id,status,created_at) SELECT ?,id,status,? FROM bookings WHERE id=? AND slot='Full Day'",[randomUUID(),new Date().toISOString(),id]]
+   ]);
+   return results[1].length?send(200,{ok:true}):send(409,{error:'Booking has changed'});
+  }catch(e){if(e.code==='23505'||String(e.message).includes('UNIQUE constraint'))return send(409,{error:'The other slot is already reserved'});throw e}
+ }
  if(p==='/api/admin/delete-booking' && req.method==='POST'){
   const id=String(b.id||'');
   const eligible="EXISTS (SELECT 1 FROM bookings WHERE id=? AND status IN ('Rejected','Completed'))";

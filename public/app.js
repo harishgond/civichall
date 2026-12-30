@@ -1,4 +1,4 @@
-import {occupied,availabilityLabel} from './availability.js';
+import {occupied,availabilityLabel,normalizeSlot} from './availability.js';
 import {team} from './team.js';
 import {photoCredits} from './photo-credits.js';
 const $=id=>document.getElementById(id);
@@ -182,6 +182,7 @@ function requestCard(r){
  let controls='';
  if(r.status==='Pending')controls=btn('Reject','review','data-id="'+esc(r.id)+'" data-status="Rejected"','secondary danger')+btn('Approve','review','data-id="'+esc(r.id)+'" data-status="Approved"','primary','check');
  if(r.status==='Approved')controls=btn('Mark completed','review','data-id="'+esc(r.id)+'" data-status="Completed"','secondary','check');
+ if(['Pending','Approved'].includes(r.status)&&['Morning','Evening'].includes(normalizeSlot(r.slot)))controls+=btn('Change to Full Day','extend-full-day','data-id="'+esc(r.id)+'"','secondary','calendar');
  if(r.status==='Rejected'||r.status==='Completed')controls=btn('Delete booking','delete-booking','data-id="'+esc(r.id)+'"','secondary danger');
  return bookingSummary(r).replace('</article>',(controls?'<div class="actions">'+controls+'</div>':'')+'</article>');
 }
@@ -321,6 +322,12 @@ document.addEventListener('click',async e=>{
    el.disabled=true;
    await api('admin/status',{id:el.dataset.id,status:el.dataset.status},state.token);
    toast('Request '+el.dataset.status.toLowerCase()+'.');await loadAdmin();loadRange(true);return;
+  }
+  if(action==='extend-full-day'){
+   if(!confirm('Change this booking to Full Day? This reserves both Morning and Evening.'))return;
+   el.disabled=true;
+   await api('admin/full-day',{id:el.dataset.id},state.token);
+   toast('Booking changed to Full Day.');await loadAdmin();loadRange(true);return;
   }
   if(action==='delete-booking'){
    if(!confirm('Permanently delete this booking and its stored details? This cannot be undone.'))return;
