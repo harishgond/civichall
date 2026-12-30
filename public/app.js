@@ -128,7 +128,11 @@ function calendar(){
  }
  const detail=slots.map(s=>{const v=slotState(state.hall,state.day,s);return '<div class="slot-row"><b>'+esc(slotLabel(s))+'</b>'+badge(v)+'</div>'}).join('');
  const fullDay=dayRows(state.hall,state.day)?.some(r=>normalizeSlot(r.slot)==='Full Day'&&r.status!=='Maintenance');
- const fullDayHint=fullDay?'<p class="form-hint">Full Day booked. Morning and Evening are both unavailable.</p>':'';
+ const selectedRows=dayRows(state.hall,state.day);
+ const morningTaken=selectedRows?.some(r=>occupied(r,'Morning'));
+ const eveningTaken=selectedRows?.some(r=>occupied(r,'Evening'));
+ const fullDayHint=fullDay?'<p class="form-hint">Full Day booked. Morning and Evening are both unavailable.</p>':morningTaken!==eveningTaken&&(morningTaken||eveningTaken)?'<p class="form-hint">Full Day requires both slots. '+(morningTaken?'Morning':'Evening')+' is already unavailable.</p>':'';
+
  return '<div class="split"><div class="panel"><label>Venue<select id="calendarHall">'+hallOptions(state.hall)+'</select></label><div class="calendar-head">'+btn('','prev-month','aria-label="Previous month"','icon-btn','left')+'<h3>'+d.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</h3>'+btn('','next-month','aria-label="Next month"','icon-btn','right')+'</div><div class="calendar-grid">'+grid+'</div></div><div class="day-panel"><span class="eyebrow">SELECTED DATE</span><h3>'+dateLabel(state.day)+'</h3><p class="muted">'+esc(hallName(state.hall))+'</p><div class="slot-list">' +detail+'</div>'+fullDayHint+'<div class="actions" style="margin-top:15px">'+(state.admin?btn('Block a slot','focus-block','','primary','block'):btn('Request this date','book','data-hall="'+esc(state.hall)+'" data-day="'+esc(state.day)+'"','primary','ticket'))+'</div></div></div>';
 }
 function availability(){return heading('SLOT CALENDAR','Hall availability','Select a venue and date to see morning, evening and full-day availability.')+notice()+calendar()+'<p class="form-hint" style="margin-top:12px">Pending requests hold their slots. A full-day booking uses both time slots.</p>'}
