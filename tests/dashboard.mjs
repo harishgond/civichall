@@ -20,6 +20,13 @@ try{
  let ready=false;
  for(let i=0;i<80;i++){try{if((await fetch(base+'/api/halls')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
  assert(ready,'Server must start');
+for(let i=1;i<=7;i++){
+  const photo=await fetch(base+'/photos/venue-'+i+'.jpg');
+  assert.equal(photo.status,200);
+  assert.equal(photo.headers.get('content-type'),'image/jpeg');
+  const bytes=new Uint8Array(await photo.arrayBuffer());
+  assert.equal(bytes[0],255);assert.equal(bytes[1],216);
+ }
  const venues=await call('halls');assert.equal(venues.data.length,7);assert.equal(venues.data.filter(h=>h.sample).length,3);
  const block=await call('admin/blocks',{hall:'1',day,slot:'Morning',reason:'Maintenance'},true);
  assert.equal(block.status,201);

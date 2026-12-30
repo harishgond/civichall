@@ -1,4 +1,5 @@
 import {team} from './team.js';
+import {photoCredits} from './photo-credits.js';
 const $=id=>document.getElementById(id);
 const icons={
  home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',
@@ -28,6 +29,7 @@ const today=iso(new Date());
 const dateLabel=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—';
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
 const slots=['Morning','Evening','Full Day'];
+const slotLabel=s=>s==='Full Day'?'Full Day · Morning + Evening':s;
 const visitorNav=[['home','Overview','home'],['explore','Explore halls','halls'],['availability','Availability','calendar'],['bookings','My bookings','ticket']];
 const adminNav=[['admin','Overview','admin'],['admin/requests','Booking requests','list'],['admin/schedule','Schedule & blocks','calendar']];
 let saved=[];
@@ -52,7 +54,7 @@ function stat(label,value,sym){return '<div class="stat"><span class="stat-icon"
 function notice(){return state.rangeError?'<div class="notice">Availability could not be loaded. '+btn('Retry','retry','','subtle','refresh')+'</div>':''}
 function occupied(row,slot){return row.slot==='Full Day'||slot==='Full Day'||row.slot===slot}
 function dayRows(id,day){if(!state.rangeStart||day<state.rangeStart||day>state.rangeEnd||state.rangeError)return null;return state.range.filter(r=>r.hall===id&&r.day===day)}
-function slotState(id,day,slot){const rows=dayRows(id,day);if(rows===null)return 'Unknown';const row=rows.find(r=>occupied(r,slot));return row?(row.status==='Maintenance'?'Maintenance':row.status):'Available'}
+function slotState(id,day,slot){const rows=dayRows(id,day);if(rows===null)return 'Unknown';const row=rows.find(r=>occupied(r,slot));if(slot==='Full Day'&&row&&row.slot!=='Full Day')return 'Unavailable';return row?(row.status==='Maintenance'?'Maintenance':row.status):'Available'}
 function availableCount(id,day){const rows=dayRows(id,day);if(rows===null)return null;return ['Morning','Evening'].filter(s=>!rows.some(r=>occupied(r,s))).length}
 function monthEnd(first){const d=new Date(first+'T12:00:00');return iso(new Date(d.getFullYear(),d.getMonth()+1,0))}
 function changeMonth(step){const d=new Date(state.month+'T12:00:00');state.month=iso(new Date(d.getFullYear(),d.getMonth()+step,1));loadRange(true)}
@@ -86,10 +88,11 @@ function art(index=0,hero=false){
  const trees=[x-39,x-17,x+bw+18,x+bw+38].map((cx,i)=>'<path d="M'+cx+' '+(y+bh+5)+'v-28" stroke="'+p[2]+'" stroke-width="3"/><ellipse cx="'+cx+'" cy="'+(y+bh-26-(i%2)*8)+'" rx="'+(hero?15:10)+'" ry="'+(hero?24:16)+'" fill="'+p[1]+'"/>').join('');
  return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="'+w+'" height="'+h+'" fill="'+p[0]+'"/><circle cx="'+(w-55)+'" cy="30" r="'+(hero?23:15)+'" fill="'+p[3]+'" opacity=".8"/><path d="M0 '+(h-20)+' Q'+(w*.22)+' '+(h-50)+' '+(w*.43)+' '+(h-24)+' T'+w+' '+(h-35)+'V'+h+'H0Z" fill="'+p[1]+'" opacity=".55"/>'+trees+'<rect x="'+x+'" y="'+(y+10)+'" width="'+bw+'" height="'+(bh-10)+'" fill="'+p[2]+'" opacity=".83"/>'+roof+columns+'<path d="M'+(x-8)+' '+(y+bh-5)+'h'+(bw+16)+'v6H'+(x-8)+'zm-8 6h'+(bw+32)+'v6H'+(x-16)+'z" fill="'+p[3]+'"/><path d="M0 '+(h-3)+'H'+w+'" stroke="'+p[2]+'" opacity=".25"/></svg>';
 }
+function photoCredit(h){const p=photoCredits[Number(h.id)-1];return p?'<details class="photo-credit"><summary>Illustrative photo · Credit</summary><p>'+esc(p.title)+' · '+esc(p.author)+'</p><a href="'+esc(p.source)+'" target="_blank" rel="noopener noreferrer">Source</a> · <a href="'+esc(p.licenseUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(p.license)+'</a><p>Displayed cropped.</p></details>':''}
 function venueCard(h){
  const i=state.halls.indexOf(h),n=availableCount(h.id,state.view==='explore'&&state.filters.day?state.filters.day:today);
  const tags=(h.sample?'<span class="tag">Sample listing</span>':'')+h.features.split(' · ').slice(0,3).map(t=>'<span class="tag">'+esc(t)+'</span>').join('');
- return '<article class="venue-card"><div class="venue-art">'+art(i)+'</div><div class="venue-body"><div class="row-between"><span class="meta">'+icon('pin')+esc(h.area)+'</span>'+(n===null?'':badge(n?'Available':'Unavailable'))+'</div><h3>'+esc(h.name)+'</h3><div class="meta">'+icon('people')+'Up to '+esc(h.capacity)+' guests</div><div class="tags">'+tags+'</div><div class="venue-foot"><div class="price">'+money(h.price)+' <small>/ slot</small></div><div class="actions">'+btn('Calendar','calendar','data-hall="'+esc(h.id)+'"','subtle')+btn('Book','book','data-hall="'+esc(h.id)+'"','primary','arrow')+'</div></div></div></article>';
+ return '<article class="venue-card"><div class="venue-art photo"><img src="/photos/venue-'+esc(h.id)+'.jpg" alt="Illustrative hall interior" loading="lazy"><span>Illustrative photo</span></div><div class="venue-body">'+photoCredit(h)+'<div class="row-between"><span class="meta">'+icon('pin')+esc(h.area)+'</span>'+(n===null?'':badge(n?'Available':'Unavailable'))+'</div><h3>'+esc(h.name)+'</h3><div class="meta">'+icon('people')+'Up to '+esc(h.capacity)+' guests</div><div class="tags">'+tags+'</div><div class="venue-foot"><div class="price">'+money(h.price)+' <small>/ slot</small></div><div class="actions">'+btn('Calendar','calendar','data-hall="'+esc(h.id)+'"','subtle')+btn('Book','book','data-hall="'+esc(h.id)+'"','primary','arrow')+'</div></div></div></article>';
 }
 function home(){
  const known=!!state.rangeStart&&!state.rangeError;
@@ -115,11 +118,11 @@ function calendar(){
   const day=iso(new Date(year,month,i)),n=availableCount(state.hall,day);
   grid+='<button type="button" class="day '+(day===state.day?'selected':'')+'" data-action="select-day" data-day="'+day+'" '+(!state.admin&&day<today?'disabled':'')+'><b>'+i+'</b><span class="dot '+(n===0?'busy':'')+'">'+(n===null?'—':n+'/2 free')+'</span></button>';
  }
- const detail=slots.map(s=>{const v=slotState(state.hall,state.day,s);return '<div class="slot-row"><b>'+esc(s)+'</b>'+badge(v)+'</div>'}).join('');
+ const detail=slots.map(s=>{const v=slotState(state.hall,state.day,s);return '<div class="slot-row"><b>'+esc(slotLabel(s))+'</b>'+badge(v)+'</div>'}).join('');
  return '<div class="split"><div class="panel"><label>Venue<select id="calendarHall">'+hallOptions(state.hall)+'</select></label><div class="calendar-head">'+btn('','prev-month','aria-label="Previous month"','icon-btn','left')+'<h3>'+d.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</h3>'+btn('','next-month','aria-label="Next month"','icon-btn','right')+'</div><div class="calendar-grid">'+grid+'</div></div><div class="day-panel"><span class="eyebrow">SELECTED DATE</span><h3>'+dateLabel(state.day)+'</h3><p class="muted">'+esc(hallName(state.hall))+'</p><div class="slot-list">'+detail+'</div><div class="actions" style="margin-top:15px">'+(state.admin?btn('Block a slot','focus-block','','primary','block'):btn('Request this date','book','data-hall="'+esc(state.hall)+'" data-day="'+esc(state.day)+'"','primary','ticket'))+'</div></div></div>';
 }
 function availability(){return heading('SLOT CALENDAR','Hall availability','Select a venue and date to see morning, evening and full-day availability.')+notice()+calendar()+'<p class="form-hint" style="margin-top:12px">Pending requests hold their slots. A full-day booking uses both time slots.</p>'}
-function bookingSummary(r){return '<article class="request-card"><div class="row-between"><h3>'+esc(r.event||hallName(r.hall))+'</h3>'+badge(r.status||'Pending')+'</div><div class="detail-grid"><span>'+icon('halls')+esc(hallName(r.hall))+'</span><span>'+icon('calendar')+dateLabel(r.day)+'</span><span>'+icon('clock')+esc(r.slot)+'</span></div><p class="form-hint">Booking reference · '+esc(r.reference||r.id)+'</p></article>'}
+function bookingSummary(r){return '<article class="request-card"><div class="row-between"><h3>'+esc(r.event||hallName(r.hall))+'</h3>'+badge(r.status||'Pending')+'</div><div class="detail-grid"><span>'+icon('halls')+esc(hallName(r.hall))+'</span><span>'+icon('calendar')+dateLabel(r.day)+'</span><span>'+icon('clock')+esc(slotLabel(r.slot))+'</span></div><p class="form-hint">Booking reference · '+esc(r.reference||r.id)+'</p></article>'}
 function bookings(){
  return heading('PERSONAL WORKSPACE','My bookings','Track a request using its short reference and the email used to submit it.',btn('New booking','book','data-hall="'+esc(state.hall)+'"','primary','plus'))+
  '<div class="split"><div><div class="section-head" style="margin-top:0"><h2>Saved on this device</h2></div>'+(state.saved.length?'<div class="stack">'+state.saved.map(r=>bookingSummary(state.tracked[r.id]||r).replace('</article>','<div class="actions">'+btn('Track status','track-saved','data-id="'+esc(r.id)+'"','secondary','search')+'</div></article>')).join('')+'</div>':empty('No saved bookings','Requests submitted on this device will appear here. You can also track an existing request.','ticket'))+'</div>'+
@@ -152,7 +155,7 @@ function adminRequests(){
 function adminSchedule(){
  return heading('ADMIN WORKSPACE','Schedule & blocks','Inspect the calendar and reserve slots for maintenance or private events.')+notice()+calendar()+
  '<div class="section-head"><div><span class="eyebrow">AVAILABILITY CONTROL</span><h2>Block a time slot</h2></div></div>'+
- '<div class="split"><div class="panel" id="blockPanel"><form id="blockForm" class="block-form"><label>Venue<select name="hall">'+hallOptions(state.hall)+'</select></label><div class="form-row"><label>Date<input name="day" type="date" min="'+today+'" value="'+esc(state.day>=today?state.day:today)+'" required></label><label>Slot<select name="slot">'+slots.map(s=>'<option>'+s+'</option>').join('')+'</select></label></div><label>Reason<select name="reason"><option>Maintenance</option><option>Private event</option><option>Other</option></select></label><button class="primary">'+icon('block')+'Block slot</button><p id="blockMessage" class="form-message" role="status"></p></form></div>'+
+ '<div class="split"><div class="panel" id="blockPanel"><form id="blockForm" class="block-form"><label>Venue<select name="hall">'+hallOptions(state.hall)+'</select></label><div class="form-row"><label>Date<input name="day" type="date" min="'+today+'" value="'+esc(state.day>=today?state.day:today)+'" required></label><label>Slot<select name="slot">'+slots.map(s=>'<option value="'+esc(s)+'">'+esc(slotLabel(s))+'</option>').join('')+'</select></label></div><label>Reason<select name="reason"><option>Maintenance</option><option>Private event</option><option>Other</option></select></label><button class="primary">'+icon('block')+'Block slot</button><p id="blockMessage" class="form-message" role="status"></p></form></div>'+
  '<div class="panel"><h3>Scheduled blocks</h3><div class="stack" style="margin-top:12px">'+(state.blocks.length?state.blocks.map(b=>'<div class="slot-row"><div><b>'+esc(hallName(b.hall))+'</b><p class="form-hint">'+dateLabel(b.day)+' · '+esc(b.slot)+' · '+esc(b.reason)+'</p></div>'+btn('Remove','unblock','data-id="'+esc(b.id)+'"','subtle')+'</div>').join(''):empty('No blocks','Blocked slots will appear here.','calendar'))+'</div></div></div>';
 }
 function render(){

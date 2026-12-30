@@ -36,9 +36,9 @@
     <label>Venue<select name="hall" id="bookingHall" required></select></label>
     <div class="form-row">
       <label>Event date<input type="date" name="day" id="bookingDay" required></label>
-      <label>Time slot<select name="slot" id="bookingSlot" required><option>Morning</option><option>Evening</option><option>Full Day</option></select></label>
+      <label>Time slot<select name="slot" id="bookingSlot" required><option>Morning</option><option>Evening</option><option value="Full Day">Full Day (Morning + Evening)</option></select></label>
     </div>
-    <p class="form-hint" id="slotHint">Choose a date to check availability.</p>
+    <p class="form-hint" id="slotHint">Full Day includes both Morning and Evening. Choose a date to check availability.</p>
     <label>Event name<input name="event" maxlength="160" placeholder="e.g. Community conference" required></label>
     <label>Email address<input name="email" type="email" placeholder="you@example.com" required></label>
     <div class="estimate" id="estimate"></div>
