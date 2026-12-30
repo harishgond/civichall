@@ -159,7 +159,20 @@ async function refreshKnownBookings(){
 function bookings(){
  return heading('PERSONAL WORKSPACE','My bookings','Track a request using its short reference and the email used to submit it.',btn('New booking','book','data-hall="'+esc(state.hall)+'"','primary','plus'))+
  '<div class="split"><div><div class="section-head" style="margin-top:0"><h2>Saved on this device</h2></div><div id="savedBookings">'+savedCards()+'</div></div>'+
- '<div class="panel"><span class="eyebrow">LOOKUP</span><h3>Track a booking</h3><form id="trackForm" method="post" action="/api/track" class="block-form" style="margin-top:14px"><label>Booking reference<input name="id" id="trackId" required placeholder="e.g. CH-1234ABCD" value="'+esc(trackPrefill.id)+'"></label><label>Email address<input name="email" type="email" required placeholder="you@example.com" value="'+esc(trackPrefill.email)+'"></label><button class="primary" type="submit">Find booking</button><div id="trackResult" role="status" aria-live="polite"></div></form></div></div>';
+ '<div class="panel"><span class="eyebrow">LOOKUP</span><h3>Track a booking</h3><div id="trackForm" class="block-form" style="margin-top:14px"><label>Booking reference<input name="id" id="trackId" required placeholder="e.g. CH-1234ABCD" value="'+esc(trackPrefill.id)+'"></label><label>Email address<input name="email" id="trackEmail" type="email" required placeholder="you@example.com" value="'+esc(trackPrefill.email)+'"></label><button class="primary" type="button" id="findBooking">Find booking</button><div id="trackResult" role="status" aria-live="polite"></div></div></div></div>';
+}
+function bindTrackingForm(){
+ const button=$('findBooking'),id=$('trackId'),email=$('trackEmail'),out=$('trackResult');
+ if(!button||!id||!email||!out)return;
+ const find=async()=>{
+  if(button.disabled||!id.reportValidity()||!email.reportValidity())return;
+  button.disabled=true;out.textContent='Checking current status…';
+  try{showTracked(await lookupBooking(id.value.trim(),email.value.trim(),true));trackPrefill.id='';trackPrefill.email=''}
+  catch(err){out.textContent=err.message}
+  finally{button.disabled=false}
+ };
+ button.addEventListener('click',find);
+ for(const input of [id,email])input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find()}});
 }
 function adminLogin(){
  return heading('ADMIN WORKSPACE','Administration dashboard','Review booking requests and manage hall availability.')+
@@ -195,6 +208,7 @@ function render(){
  shell();
  let content=state.admin&&!state.token?adminLogin():state.view==='home'?home():state.view==='explore'?explore():state.view==='availability'?availability():state.view==='bookings'?bookings():state.view==='admin'?adminOverview():state.view==='admin/requests'?adminRequests():adminSchedule();
  $('main').innerHTML=content;
+ bindTrackingForm();
  if(state.adminError&&state.token)toast(state.adminError);
 }
 async function loadRange(force=false){
@@ -292,9 +306,9 @@ document.addEventListener('click',async e=>{
   }
   if(action==='track-saved'){
    const id=el.dataset.id,email=knownLookups.get(id),form=$('trackForm');
-   form.elements.id.value=id;form.scrollIntoView({behavior:'smooth',block:'center'});
-   if(!email){form.elements.email.focus();return}
-   form.elements.email.value=email;
+   $('trackId').value=id;form.scrollIntoView({behavior:'smooth',block:'center'});
+   if(!email){$('trackEmail').focus();return}
+   $('trackEmail').value=email;
    const out=$('trackResult');out.textContent='Checking current status…';
    try{showTracked(await lookupBooking(id,email,true))}catch(err){out.textContent=err.message}
    return;
@@ -319,7 +333,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('submit',async e=>{
  const form=e.target;
- if(!['exploreFilter','trackForm','adminLogin','requestFilters','blockForm'].includes(form.id))return;
+ if(!['exploreFilter','adminLogin','requestFilters','blockForm'].includes(form.id))return;
  e.preventDefault();
  const b=Object.fromEntries(new FormData(form));
  if(form.id==='exploreFilter'){state.filters={search:b.search.trim(),capacity:b.capacity,day:b.day};render();loadRange(true);return}
@@ -340,13 +354,7 @@ document.addEventListener('submit',async e=>{
   }catch(err){$('blockMessage').textContent=err.message;$('blockMessage').classList.add('error');button.disabled=false}
   return;
  }
- if(form.id==='trackForm'){
-  const out=$('trackResult'),button=form.querySelector('button');
-  out.textContent='Checking current status…';button.disabled=true;
-  try{showTracked(await lookupBooking(b.id.trim(),b.email.trim(),true));trackPrefill.id='';trackPrefill.email=''}
-  catch(err){out.textContent=err.message}
-  finally{button.disabled=false}
- }
+
 });
 function addAdminLogout(){
  if(state.admin&&state.token){
