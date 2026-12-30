@@ -2,6 +2,17 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 
+function databaseErrorCategory(error){
+ const message=String(error?.message||'').toLowerCase();
+ if(message.includes('password authentication failed'))return 'database login rejected';
+ if(message.includes('does not exist') && message.includes('database'))return 'database name not found';
+ if(message.includes('endpoint id')||message.includes('endpoint is not'))return 'Neon endpoint not recognized';
+ if(message.includes('permission denied'))return 'database operation not permitted';
+ if(message.includes('timeout')||message.includes('timed out')||message.includes('abort'))return 'database request timed out';
+ if(message.includes('fetch failed')||message.includes('connect')||message.includes('network'))return 'database connection failed';
+ if(message.includes('syntax'))return 'database SQL error';
+ return 'unclassified database error';
+}
 let query, batch;
 if(process.env.DATABASE_URL){
   const {neon}=await import('@neondatabase/serverless');
@@ -93,5 +104,5 @@ createServer(async(req,res)=>{
  const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/team.js':'team.js'};
  if(!files[p]||req.method!=='GET')return send(404,{error:'Not found'});
  const f=files[p];res.writeHead(200,{'Content-Type':f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'});res.end(readFileSync(new URL('./public/'+f,import.meta.url)));
- }catch(e){console.error('Database or request failed:',e.code||e.name);if(!res.headersSent)send(503,{error:'Service temporarily unavailable'})}
+ }catch(e){console.error('Database or request failed:',databaseErrorCategory(e), /^[0-9A-Z]{5}$/.test(String(e.code||'')) ? e.code : '');if(!res.headersSent)send(503,{error:'Service temporarily unavailable'})}
 }).listen(process.env.PORT||3000,()=>console.log('CivicHall listening on '+(process.env.PORT||3000)));
